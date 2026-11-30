@@ -39,8 +39,8 @@
 <ul>
 <li><b>Fenomena utama: scaling delay.</b> Pada burst 4× (50 → 200 RPS selama 60 detik), HPA CPU baru mendapat pod tambahan 28–35 detik setelah burst mulai, dan kapasitas penuh 122–185 detik setelah burst mulai. Akibatnya 34–42% request gagal selama burst. Pre-scale terjadwal 60 detik sebelum burst menghasilkan 0 request gagal pada 3 dari 3 run.</li>
 <li><b>Waktu scale-out terurai:</b> HPA membuat pod pertama 2–17 detik setelah burst mulai (deteksi cepat), tetapi pod butuh median sekitar 30 detik dari dibuat sampai Ready, dan HPA masih membuat pod sampai 64–130 detik. Yang lambat adalah rantai deteksi, penambahan bertahap, dan startup pod, bukan satu komponen saja.</li>
-<li><b>Temuan pendukung: pod tambahan tidak otomatis ikut bekerja.</b> Pada 20 pod <code>currencyservice</code>, 11–12 pod hampir menganggur sementara pod lain menyentuh limit CPU. Pre-scale menghilangkan kegagalan tetapi p95 tetap di atas 300 ms pada 26–58 dari 60 detik burst. Penyebab ketimpangan ini belum terbukti.</li>
-<li><b>Research problem:</b> bagaimana mendeteksi burst lebih awal dan memastikan kapasitas tambahan benar-benar melayani beban sebelum latency dan error naik.</li>
+<li><b>Asal-muasal: bottleneck di <code>currencyservice</code>.</b> Dari 11 service, hanya <code>currencyservice</code> yang CPU-nya menyentuh limit (20 dari 21 run burst), sementara <code>frontend</code> hanya 0,31 dari limit saat 89–91% request gagal. Pod tambahan tidak membagi bebannya: dari 20 pod, hanya 8–11 yang bekerja. Pre-scale menghilangkan kegagalan tetapi tidak kejenuhan, sehingga p95 tetap di atas 300 ms pada 26–58 dari 60 detik burst. Rincian di laporan 04.</li>
+<li><b>Research problem:</b> kapasitas ditambah dalam satuan pod untuk semua service, padahal saat burst performa ditentukan oleh satu service yang jenuh (<code>currencyservice</code>, laporan 04) dan replica tambahannya tidak menerima beban. Pertanyaannya: bagaimana mengarahkan kapasitas ke service bottleneck dan memastikan replica-nya bekerja, dengan biaya lebih rendah dari pre-scale penuh.</li>
 </ul>
 </div>
 
@@ -67,10 +67,11 @@
 
 <p><b>Yang tidak jadi dijalankan.</b> HPA berbasis RPS (KEDA) gagal dipasang karena <code>helm</code> tidak ada di PATH saat run, sehingga strategi sinyal-RPS belum punya data. Metrik <code>CPU_THROTTLED</code> kosong di Prometheus.</p>
 
-<h2>Bagian 2 — Fenomena: scale-out reaktif datang setelah burst</h2>
+<h2>Bagian 2 — Fenomena: kapasitas datang terlambat dan tidak sampai ke service yang jenuh</h2>
 
 <h3>2.1 Apa yang terjadi</h3>
 <p>Burst flash sale berlangsung 60 detik pada 4× beban normal. Pada kondisi awal S1, sistem hanya sanggup 50 RPS, sehingga burst 200 RPS memerlukan kapasitas tambahan. HPA CPU mendeteksi dan menambah pod dengan cepat, tetapi kapasitas tambahan baru melayani sesudah sebagian besar burst lewat. Selama menunggu, sekitar 145–165 dari 200 request per detik gagal.</p>
+<p>Hambatannya ada di satu service. Pada S1, satu-satunya pod <code>currencyservice</code> sudah di limit CPU sebelum burst mulai, sementara <code>frontend</code> dan service lain masih longgar (2.4). Ketika pod ditambah, sebagian besar replica <code>currencyservice</code> tidak ikut menerima beban, sehingga kejenuhan tetap ada walaupun kegagalan hilang.</p>
 
 <img class="fig" src="figures/03-waktu-scale-out.png">
 <p class="cap">Gambar 1. Tiga run HPA CPU (oranye) dan tiga run pre-scale 60 detik (biru), waktu relatif terhadap burst mulai. Area abu-abu: burst 60 detik. Kiri: pod Ready total. Kanan: request gagal per detik pada run HPA.</p>
@@ -92,6 +93,7 @@
 <li>Burst 4× dari L0 (50 → 200 RPS) berdurasi 60 detik, dimulai dari 15 pod dengan HPA CPU (target 50%, maksimum 67 pod).</li>
 <li>Terjadi pada 3 dari 3 run HPA, dengan 4.042–5.007 request gagal per run (5,6–7,0% dari 72.000).</li>
 <li>Durasi burst pendek dibanding waktu scale-out. Kalau burst berlangsung lebih lama dari ±185 detik, HPA akan sempat mengejar, tetapi ini tidak diuji.</li>
+<li>Kejenuhan <code>currencyservice</code> muncul di semua setting: pada S1 mulai 50 RPS, pada S2 dan S3 mulai 150–200 RPS (step load). Beban hanya halaman utama, yang memanggil <code>currencyservice</code> untuk konversi harga.</li>
 </ul>
 
 <h3>2.3 Metrik yang menunjukkan</h3>
@@ -111,10 +113,23 @@
 
 <p>Pre-scale 60 detik membuat 67 pod Ready sekitar 10–12 detik sebelum burst pada ketiga run. Request gagal nol, tetapi p95 masih di atas 300 ms pada 26, 33, dan 58 dari 60 detik burst. Jadi kapasitas yang datang tepat waktu menghilangkan kegagalan, tetapi belum memulihkan latency.</p>
 
-<h3>Temuan pendukung: replica tambahan tidak semuanya bekerja</h3>
+<h3>2.4 Asal-muasal: bottleneck di <code>currencyservice</code></h3>
+<p>Data yang sama dianalisis ulang per service (laporan 04): CPU tiap pod dibagi limit service-nya, diambil pod tersibuk, pada window burst 21 run.</p>
+
+<img class="fig" src="figures/04-heatmap-saturasi.png">
+<p class="cap">Gambar 3. CPU pod tersibuk terhadap limit pada window burst, median tiga run per kolom. Nilai 1,0 berarti pod itu memakai seluruh limit CPU-nya.</p>
+
+<table>
+<tr><th>Bukti</th><th>Data</th></tr>
+<tr><td>Hanya satu service yang jenuh</td><td><code>currencyservice</code> 1,00–1,08 dari limit di setiap grup (20 dari 21 run ≥ 0,95). Tertinggi berikutnya <code>frontend</code> 0,92 dan <code>cartservice</code> 0,65. Memory tidak jenuh di mana pun (puncak 0,63).</td></tr>
+<tr><td><code>frontend</code> menunggu, bukan kehabisan CPU</td><td>S1 statis: currency 0,97–1,01 sebelum burst, <code>frontend</code> 0,31, request gagal mulai +9 sampai +11 detik, 89–91% gagal.</td></tr>
+<tr><td>Titik kapasitas mengikuti currency</td><td>Step load: p95 naik tajam ketika currency tersibuk mencapai 0,9–1,0 (S1 50–100 RPS, S2 dan S3 150–200 RPS).</td></tr>
+<tr><td>Pod tambahan tidak membagi beban</td><td>Pada 50 RPS pod tersibuk S2 (10 pod) dan S3 (20 pod) sama-sama 0,39, sekitar 4× dan 8× nilai jika beban merata. Saat burst hanya 8–11 dari 20 pod bekerja.</td></tr>
+<tr><td>Pod yang jenuh ikut restart</td><td>Hanya <code>currencyservice</code>, hanya pada run yang mulai dari satu pod (S1 dan HPA), 39–55 detik setelah burst. Bukan memory.</td></tr>
+</table>
 
 <img class="fig" src="figures/03-currency-per-pod.png">
-<p class="cap">Gambar 3. CPU rata-rata tiap pod <code>currencyservice</code> pada beban tertinggi di Fase 1 (S1 150 RPS, S2 dan S3 200 RPS), satu run per setting. Garis putus-putus: limit CPU 200m.</p>
+<p class="cap">Gambar 4. CPU rata-rata tiap pod <code>currencyservice</code> pada beban tertinggi di Fase 1 (S1 150 RPS, S2 dan S3 200 RPS), satu run per setting. Garis putus-putus: limit CPU 200m.</p>
 
 <ul>
 <li>Pada 200 RPS, S2 hanya memakai 5 dari 10 pod <code>currencyservice</code>, dan S3 hanya 8–9 dari 20. Pod yang aktif sebagian menyentuh limit 200m. Rasio pod tersibuk terhadap rata-rata: 2,6× (S2) dan 4,3× (S3).</li>
@@ -122,12 +137,14 @@
 <li>Pada burst yang sama di S2, <code>currencyservice</code> memakai 0,40 core dengan 3–4 pod aktif (3 run), tetapi 0,63–0,66 core dengan 6 pod aktif pada S2 yang baru di-scale (3 run).</li>
 </ul>
 
-<h3>2.4 Mengapa penting di cloud</h3>
+<h3>2.5 Mengapa penting di cloud</h3>
 <ul>
 <li><b>Elastisitas punya waktu tunda.</b> Cloud menjanjikan kapasitas sesuai kebutuhan, tetapi kapasitas baru tersedia 30 detik sampai 3 menit sesudah beban naik. Pada burst yang lebih pendek dari itu, autoscaling reaktif tidak melindungi request sama sekali.</li>
 <li><b>Request yang gagal tidak bisa dipulihkan.</b> Ketika kapasitas tiba, burst sudah lewat. Yang tersisa adalah pengguna yang gagal checkout dan pendapatan yang hilang.</li>
 <li><b>Sinyal CPU datang setelah antrean terbentuk.</b> HPA hanya bereaksi saat CPU pod sudah melewati ambang, ketika permintaan sudah menumpuk. Sinyal yang lebih awal (laju request di ingress, jadwal, atau prediksi) memberi waktu bagi pod untuk siap.</li>
-<li><b>Jumlah pod bukan ukuran kapasitas.</b> Pre-scale ke 67 pod menghilangkan kegagalan, tetapi p95 tetap tinggi dan S3 tidak melampaui S2. Autoscaler yang hanya menghitung pod bisa membayar kapasitas yang tidak terpakai.</li>
+<li><b>Kapasitas aplikasi microservice ditentukan service terlemah.</b> Pada S1, satu pod <code>currencyservice</code> dengan limit 200m membatasi seluruh toko di 50 RPS, sementara 14 pod lain masih longgar. Menambah pod di semua service membayar kapasitas di tempat yang tidak membutuhkannya.</li>
+<li><b>Jumlah pod bukan ukuran kapasitas.</b> Pre-scale ke 67 pod menghilangkan kegagalan, tetapi p95 tetap tinggi dan S3 tidak melampaui S2, karena hanya 8–11 dari 20 pod <code>currencyservice</code> bekerja. Autoscaler yang hanya menghitung pod bisa membayar kapasitas yang tidak terpakai.</li>
+<li><b>Metrik rata-rata menyembunyikan bottleneck.</b> Kejenuhan baru terlihat dari CPU per pod terhadap limit. Rata-rata per service atau total host (2–5 core sibuk dari 12) tidak menunjukkan apa pun yang penuh.</li>
 <li><b>Ada pertukaran biaya.</b> Pre-scale menyiapkan 67 pod sebelum beban datang, sementara HPA hanya mencapai 47–49 pod. Kegagalan nol dibayar dengan pod yang menganggur lebih lama.</li>
 </ul>
 
@@ -135,6 +152,8 @@
 <p><b>Batasan dan hal yang belum terbukti.</b></p>
 <ul>
 <li><b>Mekanisme ketimpangan beban belum diverifikasi.</b> Dugaan: <code>frontend</code> memakai satu koneksi gRPC jangka panjang ke tiap backend lewat ClusterIP, sehingga kube-proxy memilih pod hanya saat koneksi dibuat dan pod baru tidak ikut menerima beban. Pendukung: jumlah pod aktif mendekati hitungan pemilihan acak (8 frontend ke 10 pod ≈ 5,7 pod berbeda, teramati 5; 16 frontend ke 20 pod ≈ 11,9, teramati 8–9). Koneksinya belum diperiksa dan kode <code>frontend</code> belum dibaca.</li>
+<li><b>Penyebab restart <code>currencyservice</code> belum diverifikasi.</b> Dugaan: liveness probe gRPC gagal dijawab tepat waktu saat CPU di limit. Event kubelet tidak ada di data.</li>
+<li><b>Bottleneck adalah korelasi.</b> Tidak ada latency per service (metrik Linkerd kosong), jadi "frontend menunggu currency" disimpulkan dari pola CPU dan waktu, bukan diukur per hop.</li>
 <li><b>Sebagian waktu startup adalah setting pod.</b> Readiness probe memakai periode 10 detik (<code>frontend</code> juga initial delay 10 detik), jadi waktu "dibuat sampai Ready" ikut terkuantisasi oleh setting itu. Kontribusinya belum dipisahkan dari waktu start container.</li>
 <li><b>S2 yang baru di-scale lebih baik dari yang dipanaskan</b> (p95 158–232 vs 377–413 ms), bertentangan dengan hipotesis di rencana-riset.md. Penyebabnya belum jelas.</li>
 <li><b>Variasi antar run besar.</b> S2 statis: satu dari tiga run gagal 21%. S3 statis: p95 105, 578, 583 ms. n = 3 per sel, jadi selisih kecil antar kolom tidak boleh dibaca sebagai ranking.</li>
@@ -146,38 +165,59 @@
 <h2 class="pb">Bagian 3 — Research problem</h2>
 
 <h3>3.1 Observasi yang mendasari</h3>
-<p>Eksperimen menunjukkan bahwa pada burst 60 detik, autoscaler reaktif berbasis CPU memberi kapasitas sesudah sebagian besar kerusakan terjadi: kegagalan mulai +10–21 detik, pod tambahan pertama Ready +28–35 detik, kapasitas penuh +122–185 detik. Pre-scale membuktikan bahwa kapasitas yang tersedia lebih awal menghilangkan kegagalan, tetapi tidak memulihkan p95, dan menambah pod tidak otomatis menambah kapasitas efektif karena sebagian replica tidak menerima beban.</p>
-
-<h3>3.2 Research question</h3>
-<div class="key">
-<p><b>Bagaimana mendeteksi burst workload lebih awal dan menyiapkan kapasitas yang benar-benar melayani beban, sehingga request gagal saat burst flash sale tetap di bawah 1% dan p95 tetap di bawah 300 ms, tanpa menyediakan seluruh kapasitas puncak sepanjang waktu?</b></p>
-</div>
-<p>Termasuk kategori <i>autoscaling</i> dan <i>resource allocation</i> dalam daftar soal, dengan unsur <i>workload prediction</i> (sinyal awal) dan <i>resource efficiency</i> (biaya pod yang disiapkan lebih awal). Ia lahir dari data cluster kind yang sama, dengan harness dan metrik yang sama.</p>
-
-<h3>3.3 Usulan kontribusi</h3>
+<p>Dua hasil dari 29 run yang sama, dari laporan ini (Bagian 2) dan laporan 04 (analisis per service):</p>
 <ol>
-<li><b>Sinyal awal:</b> pemicu scale dari laju request di ingress (KEDA dengan query Prometheus, sudah disiapkan di <code>run_plan.py</code> tetapi belum terpasang) dan pre-scale terjadwal atau prediktif, menggantikan CPU.</li>
-<li><b>Kapasitas yang dipakai, bukan sekadar ada:</b> metrik kapasitas efektif (pod aktif terhadap total pod, pod tersibuk terhadap rata-rata) sebagai sinyal tambahan, dan load balancing per request (misalnya service mesh atau client-side balancing) agar replica baru ikut bekerja.</li>
-<li><b>Penyiapan lebih cepat dan hemat:</b> pod cadangan berprioritas rendah (overprovisioning) atau pool hangat, supaya kapasitas tersedia dalam hitungan detik, bukan 30 detik sampai beberapa menit.</li>
+<li><b>Kapasitas reaktif datang terlambat.</b> Pada burst 4×, HPA CPU memberi pod tambahan pertama +28–35 detik dan kapasitas penuh +122–185 detik setelah burst mulai, sementara kegagalan sudah mulai +10–21 detik. Hasilnya 34–42% request gagal.</li>
+<li><b>Hambatannya ada di satu service, dan pod tambahan tidak sampai ke sana.</b> Dari 11 service, hanya <code>currencyservice</code> yang CPU-nya menyentuh limit (20 dari 21 run burst, pod tersibuk 0,95–1,23 dari limit). Saat S1 gagal 89–91%, CPU <code>frontend</code> hanya 0,31 dari limit. Pada S3 dan pre-scale, hanya 8–11 dari 20 pod <code>currencyservice</code> yang bekerja, dan pada 50 RPS pod tersibuk S2 (10 pod) dan S3 (20 pod) sama-sama 0,39 dari limit.</li>
+<li><b>Menambah pod menghilangkan kegagalan, bukan kejenuhan.</b> Pre-scale ke 67 pod memberi 0 request gagal, tetapi pod <code>currencyservice</code> tersibuk tetap di limit selama 65–94 detik dan p95 di atas 300 ms pada 26–58 dari 60 detik burst.</li>
 </ol>
 
-<h3>3.4 Rancangan evaluasi</h3>
-<p>Memakai harness yang sudah ada: burst 4× dari L0 = 50 RPS, mulai dari S1, target maksimum 67 pod, 3 kali tiap sel atau lebih, urutan diacak, prosedur reset yang sama.</p>
-<table>
-<tr><th style="width:18%">Pembanding</th><th>Yang diubah</th><th style="width:30%">Status</th></tr>
-<tr><td>Baseline</td><td>HPA CPU</td><td>Sudah ada: 34–42% gagal</td></tr>
-<tr><td>A</td><td>Pre-scale terjadwal</td><td>Sudah ada: 0% gagal, p95 median 278–517 ms</td></tr>
-<tr><td>B</td><td>Sinyal RPS di ingress (KEDA), distribusi beban tidak diubah</td><td>Belum dijalankan</td></tr>
-<tr><td>C</td><td>Sinyal RPS + load balancing gRPC per request</td><td>Belum dijalankan</td></tr>
-<tr><td>D</td><td>C + pod cadangan berprioritas rendah</td><td>Belum dijalankan</td></tr>
-</table>
-<p>Ukuran: request gagal total, p95 saat burst, waktu dari burst mulai sampai kapasitas penuh dan sampai p95 &lt; 300 ms stabil, rasio pod aktif terhadap total pod, dan biaya (pod-detik). Kriteria berhasil: gagal &lt; 1%, p95 &lt; 300 ms, dan biaya pod-detik lebih rendah dari pre-scale penuh ke 67 pod.</p>
+<h3>3.2 Research problem</h3>
+<p>Autoscaler dan pre-scale mengukur dan menambah kapasitas dalam satuan jumlah pod, untuk semua service. Pada eksperimen ini, performa saat burst ditentukan oleh satu service yang jenuh, dan kapasitas efektif service itu tidak naik sebanding dengan jumlah pod-nya karena replica tambahan tidak menerima beban. Akibatnya menambah pod, cepat atau lambat, hanya menghilangkan sebagian gejala, sementara biaya pod naik tanpa kapasitas efektif yang sebanding.</p>
 
-<h3>3.5 Langkah verifikasi yang perlu dilakukan lebih dulu</h3>
+<h3>3.3 Research question</h3>
+<div class="key">
+<p><b>Bagaimana mengarahkan penambahan kapasitas saat burst ke service yang menjadi bottleneck, dan memastikan replica tambahan pada service itu benar-benar menerima beban, sehingga request gagal tetap di bawah 1% dan p95 di bawah 300 ms dengan pod-detik lebih sedikit daripada pre-scale penuh ke 67 pod?</b></p>
+</div>
+<p>Dipecah menjadi tiga pertanyaan yang bisa diuji satu per satu:</p>
 <ul>
-<li>Restart semua pod <code>frontend</code> pada S2, lalu bandingkan sebaran CPU antar pod <code>currencyservice</code> sebelum dan sesudah, untuk menguji dugaan koneksi gRPC yang tertambat.</li>
-<li>Pasang <code>helm</code> dan KEDA, lalu jalankan sel sinyal RPS.</li>
-<li>Pisahkan kontribusi readiness probe terhadap waktu "dibuat sampai Ready" (jalankan dengan periode probe lebih pendek).</li>
+<li><b>RQ1 (penyebab).</b> Apakah kejenuhan CPU <code>currencyservice</code> penyebab kegagalan dan kenaikan p95 saat burst, bukan sekadar berkorelasi?</li>
+<li><b>RQ2 (pembagian beban).</b> Apakah ketimpangan beban antar pod <code>currencyservice</code> disebabkan pembagian per koneksi gRPC, dan apakah pembagian per request membuat kapasitasnya naik sebanding dengan jumlah pod?</li>
+<li><b>RQ3 (strategi).</b> Apakah scaling yang hanya menargetkan service bottleneck, dengan sinyal kejenuhan pod tersibuk, memenuhi SLO dengan biaya lebih rendah daripada menambah pod di semua service?</li>
+</ul>
+<p>Termasuk kategori <i>application architecture</i>, <i>resource allocation</i>, dan <i>autoscaling</i> dalam daftar soal, dengan unsur <i>observability</i> (mengenali service yang jenuh dan pod yang tidak bekerja). Ia lahir dari data cluster kind yang sama, dengan harness dan metrik yang sama.</p>
+
+<h3>3.4 Usulan kontribusi</h3>
+<ol>
+<li><b>Ukuran kapasitas efektif per service:</b> CPU pod tersibuk terhadap limit dan rasio pod tersibuk terhadap rata-rata pod aktif, yang sudah dihitung oleh <code>analysis/saturation.py</code>, dipakai untuk menentukan service bottleneck dan menilai apakah replica-nya bekerja.</li>
+<li><b>Pembagian beban per request ke service bottleneck:</b> headless Service dengan client-side round robin di <code>frontend</code>, atau service mesh, supaya replica tambahan <code>currencyservice</code> ikut menerima beban.</li>
+<li><b>Scaling terarah:</b> pre-scale atau HPA hanya pada service bottleneck, dengan sinyal CPU pod tersibuk, dibandingkan dengan menambah pod di semua service.</li>
+</ol>
+
+<h3>3.5 Rancangan evaluasi</h3>
+<p>Memakai harness yang sudah ada: burst 4× dari L0 = 50 RPS (200 RPS selama 60 detik), 3 kali tiap sel atau lebih, urutan diacak, prosedur reset yang sama.</p>
+<table>
+<tr><th style="width:12%">Sel</th><th>Yang diubah</th><th style="width:10%">Menjawab</th><th style="width:30%">Status</th></tr>
+<tr><td>Baseline</td><td>HPA CPU, mulai dari S1</td><td>—</td><td>Sudah ada: 34–42% gagal</td></tr>
+<tr><td>A</td><td>Pre-scale semua service ke S3 (67 pod)</td><td>—</td><td>Sudah ada: 0% gagal, p95 median 278–517 ms, pod <code>currencyservice</code> tersibuk di limit 65–94 detik</td></tr>
+<tr><td>B</td><td>S1, limit CPU <code>currencyservice</code> dinaikkan (misalnya 200m → 1000m), service lain tetap</td><td>RQ1</td><td>Belum dijalankan</td></tr>
+<tr><td>C</td><td>S3 dengan pembagian beban per request ke <code>currencyservice</code></td><td>RQ2</td><td>Belum dijalankan</td></tr>
+<tr><td>D</td><td>S1, hanya replica <code>currencyservice</code> ditambah, dengan pembagian per request (C)</td><td>RQ3</td><td>Belum dijalankan</td></tr>
+<tr><td>E</td><td>D, dengan HPA <code>currencyservice</code> berbasis CPU pod tersibuk</td><td>RQ3</td><td>Belum dijalankan</td></tr>
+</table>
+<p>Ukuran: request gagal total, p95 saat burst, CPU pod <code>currencyservice</code> tersibuk terhadap limit dan lama di limit, rasio pod aktif terhadap total pod, rasio pod tersibuk terhadap rata-rata, restart, dan biaya (pod-detik).</p>
+<p>Kriteria:</p>
+<ul>
+<li><b>RQ1 terjawab ya</b> jika sel B menurunkan kegagalan S1 dari 89–91% ke di bawah 1% dan restart hilang, tanpa mengubah service lain.</li>
+<li><b>RQ2 terjawab ya</b> jika pada sel C hampir semua pod <code>currencyservice</code> bekerja dan pod tersibuk turun di bawah 0,39 dari limit pada 50 RPS.</li>
+<li><b>RQ3 terjawab ya</b> jika sel D atau E memenuhi gagal &lt; 1% dan p95 &lt; 300 ms dengan pod-detik lebih rendah dari sel A.</li>
+</ul>
+
+<h3>3.6 Langkah verifikasi yang perlu dilakukan lebih dulu</h3>
+<ul>
+<li>Hitung koneksi aktif dari <code>frontend</code> ke tiap pod <code>currencyservice</code>, lalu restart semua pod <code>frontend</code> pada S3 dan bandingkan sebaran CPU sebelum dan sesudah.</li>
+<li>Kumpulkan event kubelet (<code>Unhealthy</code>, <code>Killing</code>) untuk memastikan restart <code>currencyservice</code> disebabkan liveness probe.</li>
+<li>Perbaiki query <code>CPU_THROTTLED</code> supaya throttling pada pod yang di limit ikut terukur.</li>
 </ul>
 
 <h2>Lampiran — alur untuk presentasi (10–12 slide)</h2>
@@ -190,11 +230,11 @@
 <tr><td>5</td><td>Workload scenario</td><td>Step 10→200→10 RPS dan burst 50 → 200 RPS selama 60 detik</td></tr>
 <tr><td>6</td><td>Metrics dan data collection</td><td><code>workload.csv</code> + Prometheus → <code>combined.csv</code>, waktu pod dibuat dan Ready</td></tr>
 <tr><td>7</td><td>Experimental results</td><td>Gambar 2 dan tabel strategi</td></tr>
-<tr><td>8</td><td>Observed phenomenon</td><td>Gambar 1: kapasitas tiba setelah burst, kegagalan 24–31 detik; Gambar 3 sebagai pendukung</td></tr>
-<tr><td>9</td><td>Research problem dan question</td><td>Bagian 3.2</td></tr>
-<tr><td>10</td><td>Proposed contribution</td><td>Bagian 3.3</td></tr>
-<tr><td>11</td><td>Evaluation design</td><td>Bagian 3.4</td></tr>
-<tr><td>12</td><td>Expected contribution</td><td>Gagal &lt; 1% dan p95 &lt; 300 ms saat burst dengan biaya pod lebih rendah dari pre-scale penuh</td></tr>
+<tr><td>8</td><td>Observed phenomenon</td><td>Gambar 1: kapasitas tiba setelah burst, kegagalan 24–31 detik. Laporan 04: <code>currencyservice</code> satu-satunya service di limit CPU, pod tambahan tidak menerima beban</td></tr>
+<tr><td>9</td><td>Research problem dan question</td><td>Bagian 3.2 dan 3.3</td></tr>
+<tr><td>10</td><td>Proposed contribution</td><td>Bagian 3.4</td></tr>
+<tr><td>11</td><td>Evaluation design</td><td>Bagian 3.5</td></tr>
+<tr><td>12</td><td>Expected contribution</td><td>Bukti kausal bottleneck (RQ1), kapasitas <code>currencyservice</code> yang naik sebanding dengan pod (RQ2), dan gagal &lt; 1% serta p95 &lt; 300 ms dengan pod-detik lebih rendah dari pre-scale penuh (RQ3)</td></tr>
 </table>
 
 </body>

@@ -45,6 +45,14 @@
 </ul>
 </div>
 
+<table>
+<tr><th style="width:38%">Pertanyaan soal (Bagian 2)</th><th>Dijawab di</th></tr>
+<tr><td>Apa yang terjadi?</td><td>3.2 (service yang jenuh), 3.3 (urutan kejadian), 4.2–4.3 (beban timpang, restart)</td></tr>
+<tr><td>Pada kondisi apa?</td><td>3.3 (S1, burst 4× dari 50 RPS), 3.4 (titik kapasitas per setting), 4.2 (S2, S3, HPA, pre-scale)</td></tr>
+<tr><td>Metrik apa yang menunjukkan?</td><td>CPU pod tersibuk terhadap limit, pod aktif per service, restart, dan memory (bagian 1), dibandingkan dengan request gagal dan p95 dari <code>workload.csv</code></td></tr>
+<tr><td>Mengapa penting di cloud?</td><td>6</td></tr>
+</table>
+
 <h2>1. Data dan cara analisis</h2>
 <p>Semua dari <code>results/</code> yang sudah ada. Skripnya <code>analysis/saturation.py</code> (fase 2 dan 3) dan <code>analysis/step_saturation.py</code> (fase 1) di <code>cloud-dynamics-analysis-venv</code>.</p>
 <table>
@@ -143,7 +151,16 @@
 <li><b>Hitungan pod bukan ukuran kapasitas.</b> Kapasitas <code>currencyservice</code> yang berguna sama dengan jumlah pod yang benar-benar menerima beban, bukan <code>kube_deployment_spec_replicas</code>.</li>
 </ul>
 
-<h2>6. Batasan</h2>
+<h2>6. Mengapa penting dalam konteks cloud computing</h2>
+<ul>
+<li><b>Kapasitas aplikasi microservice sama dengan kapasitas service terlemahnya.</b> Pada S1, satu pod <code>currencyservice</code> dengan limit 200m membatasi seluruh toko di 50 RPS, sementara <code>frontend</code> hanya 0,31 dari limit dan host hanya memakai 2–5 dari 12 core. Menambah resource di tempat lain tidak menaikkan kapasitas ini.</li>
+<li><b>Membayar pod bukan berarti mendapat kapasitas.</b> Di cloud, biaya dihitung per pod atau per node yang disiapkan. Pada S3 dan pre-scale, 20 pod <code>currencyservice</code> dibayar tetapi hanya 8–11 yang bekerja, dan S3 (67 pod) tidak melampaui S2 (36 pod). Elastisitas yang hanya menambah replica bisa menjadi pemborosan tanpa perbaikan performa.</li>
+<li><b>Autoscaler dan metrik agregat tidak melihat pod yang jenuh.</b> Keputusan scaling dan dashboard umumnya memakai jumlah pod atau rata-rata CPU. Kejenuhan di sini baru terlihat dari CPU per pod terhadap limit, pada satu service. Tanpa observability per pod, bottleneck ini tidak tampak.</li>
+<li><b>Limit CPU adalah keputusan alokasi resource.</b> Limit 200m yang sama untuk hampir semua service membuat satu service jenuh lebih dulu. Right-sizing per service, bukan penambahan pod merata, menentukan kapasitas efektif.</li>
+<li><b>Kejenuhan bisa berubah menjadi kegagalan total.</b> Pod <code>currencyservice</code> yang jenuh restart 39–55 detik setelah burst. Pada S1 itu berarti seluruh kapasitas service tersebut hilang sementara, tepat saat beban tertinggi.</li>
+</ul>
+
+<h2>7. Batasan</h2>
 <div class="warn">
 <ul>
 <li><b>Korelasi, bukan kausal.</b> Tidak ada p95 dan error rate per service (<code>linkerd_*</code> kosong di 29 dari 29 run). Hubungan "frontend menunggu currency" disimpulkan dari CPU yang menempel di limit pada service itu dan rendah di frontend, bukan dari pengukuran di hop itu.</li>
@@ -156,10 +173,11 @@
 </ul>
 </div>
 
-<h2>7. Langkah berikutnya</h2>
+<h2>8. Langkah berikutnya</h2>
 <ol>
 <li><b>Verifikasi mekanisme.</b> Hitung koneksi aktif per pod <code>currencyservice</code> dan baca kode <code>frontend</code>, lalu restart <code>frontend</code> dan lihat sebaran CPU berubah atau tidak.</li>
-<li><b>Perbaiki pengukuran.</b> Perbaiki query <code>CPU_THROTTLED</code>, aktifkan metrik Linkerd (p95 dan success rate per service), lalu ulang 3 run burst S1 dan HPA CPU. Dengan itu hubungan antar service bisa diuji per hop.</li>
+<li><b>Uji kausal tanpa mengubah service lain.</b> Naikkan limit CPU <code>currencyservice</code> saja (misalnya 200m → 1000m) dan ulang 3 run burst S1. Jika kegagalan 89–91% hilang, kejenuhan service ini terbukti sebagai penyebab (laporan 03, Bagian 3.5 sel B).</li>
+<li><b>Perbaiki pengukuran.</b> Perbaiki query <code>CPU_THROTTLED</code> dan kumpulkan event kubelet (<code>Unhealthy</code>, <code>Killing</code>) untuk memastikan penyebab restart.</li>
 <li><b>Perluas beban.</b> Tambahkan alur yang memanggil checkout, payment, dan shipping, supaya service yang sekarang tidak teruji ikut dinilai.</li>
 </ol>
 
