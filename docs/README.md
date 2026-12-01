@@ -9,10 +9,14 @@
 | [tugas-1/infrastruktur.drawio](tugas-1/infrastruktur.drawio) | Diagram infrastruktur (buka dengan draw.io) |
 | [tugas-1/analisis/](tugas-1/analisis/) | Laporan analisis (HTML dan PDF) dengan grafik di `figures/` |
 
-Laporan analisis, urut menurut waktu:
+Laporan analisis: satu dokumen, [tugas-1/analisis/07-laporan-tugas-1-lengkap.pdf](tugas-1/analisis/07-laporan-tugas-1-lengkap.pdf) (HTML di sebelahnya). Isinya urut mengikuti soal: Bagian 1 environment dan katalog metrik, Bagian 2 penelusuran akar masalah 8 langkah dengan tabel metrik per service untuk 35 run, Bagian 3 research problem dan rancangan ECA-Scaler, Bagian 4 rencana slide dan batasan, Lampiran A daftar run, Lampiran B eksplorasi awal 26–29 Oktober. Laporan ini menggantikan laporan 01–06 sebelumnya (ada di riwayat git).
 
-1. `01-run-tunggal-burst-flash-sale` — satu run `burst-flash-sale` (26 Okt, satu pod per service).
-2. `02-pemulihan-lambat-burst` — sembilan run dengan replica berbeda: pemulihan lambat dan kesiapan kapasitas.
-3. `03-laporan-tugas-1` — laporan Tugas 1 (29 run terencana): scale-out reaktif datang setelah burst, bottleneck di `currencyservice`, dan research problem.
-4. `04-bottleneck-per-service` — analisis ulang data yang sama dari sisi service: `currencyservice` sebagai bottleneck (CPU di limit, pembagian beban timpang, restart).
-5. `05-verifikasi-bottleneck` — fase 4 (6 run baru): limit CPU currency dinaikkan menghapus kegagalan, koneksi gRPC menetap menjelaskan beban timpang, liveness probe menjelaskan restart.
+Membangun ulang laporan (dari `kubernetes/research/cloud-dynamics-analysis-venv`):
+
+```sh
+.venv/bin/python analysis/report_metrics.py   # tabel metrik dari results/
+.venv/bin/python analysis/verification.py     # tabel fase 4
+.venv/bin/python analysis/report_figures.py   # gambar di docs/tugas-1/analisis/figures/
+.venv/bin/python analysis/report_build.py     # HTML
+.venv/bin/python analysis/render_pdf.py ../../../docs/tugas-1/analisis/07-laporan-tugas-1-lengkap.html
+```

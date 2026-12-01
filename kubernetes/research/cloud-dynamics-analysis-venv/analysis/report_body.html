@@ -1,0 +1,588 @@
+<!-- Isi laporan lengkap. Placeholder tabel dan angka diisi oleh report_build.py. -->
+
+<section class="cover">
+  <div class="hero"><div class="glow"></div>
+    <svg viewBox="0 0 480 300" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="gc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".96"/><stop offset="1" stop-color="#dfeafc" stop-opacity=".88"/></linearGradient>
+        <linearGradient id="gb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fa9f3"/><stop offset="1" stop-color="#2560d6"/></linearGradient>
+        <filter id="sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#1d4fb8" flood-opacity=".28"/></filter>
+      </defs>
+      <g transform="rotate(-6 240 150)" filter="url(#sh)"><rect x="70" y="30" width="340" height="220" rx="26" fill="url(#gb)"/></g>
+      <g transform="rotate(4 240 160)" filter="url(#sh)">
+        <rect x="95" y="58" width="300" height="196" rx="24" fill="url(#gc)"/>
+        <polyline points="125,200 160,196 190,190 215,120 240,96 265,100 290,170 320,186 360,190" fill="none" stroke="#2f6fe4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="205" y="80" width="64" height="150" rx="10" fill="#2f6fe4" opacity=".1"/>
+        <g font-family="Space Grotesk" font-weight="600" fill="#0b1033"><text x="125" y="98" font-size="26">35 run</text></g>
+        <g font-family="Inter" font-size="11" fill="#3d4257"><text x="125" y="116">burst 50 → 200 RPS</text><text x="215" y="242">burst 60 s</text></g>
+      </g>
+    </svg>
+  </div>
+  <div class="cover-body">
+    <div class="mark"></div>
+    <h1>Laporan Tugas 1<br>Cloud Experimental Environment</h1>
+    <p class="lead">Eksperimen workload burst pada Online Boutique di Kubernetes: environment, metrik, penelusuran akar masalah dari gejala sampai service penyebab, serta research problem yang lahir dari data tersebut.</p>
+    <div class="meta"><span>Online Boutique di kind</span><span>35 run · 2 November dan 1 Desember 2026</span><span>Fikri Haykal</span></div>
+  </div>
+</section>
+
+<section>
+  <p class="kicker">Ringkasan</p>
+  <h1>Ringkasan</h1>
+  <p>Laporan ini berisi tentang hasil eksperimen yang dilakukan pada Cloud Experimental Environment yang telah disediakan. Aplikasi yang dipilih sebagai system under test adalah Online Boutique, sebuah aplikasi e-commerce yang terdiri dari 11 microservice dan berjalan di cluster Kubernetes kind dengan 1 control-plane dan 3 worker. Beban dibangkitkan oleh workload generator dalam dua pola, yaitu step load (10 sampai dengan 200 RPS) dan burst flash sale (50 RPS lalu naik 4 kali menjadi 200 RPS selama 60 detik). Secara keseluruhan dilakukan 35 run dan seluruh metrik dari sisi pengguna, ingress, cluster maupun per pod disimpan untuk setiap run.</p>
+  <p>Fenomena yang ditemukan adalah kegagalan request dan latency yang tinggi saat burst. Pada 15 pod (S1), {{s1_fail}} request gagal saat burst, dan dengan HPA berbasis CPU masih {{hpa_fail}} request gagal karena pod tambahan baru siap setelah sebagian besar burst lewat. Penelusuran dilakukan secara bertahap, dimulai dari gejala sisi pengguna, lalu menyingkirkan ingress dan host sebagai penyebab, lalu memeriksa resource tiap service, urutan waktu, titik kapasitas, distribusi beban antar pod, hingga uji sebab-akibat. Hasilnya, hambatan berasal dari <code>currencyservice</code> yang CPU-nya menyentuh limit, sedangkan pod tambahan service tersebut sebagian besar menganggur karena setiap <code>frontend</code> hanya memegang satu koneksi gRPC yang menetap ke satu pod.</p>
+  <p>Berdasarkan temuan tersebut dirumuskan research problem mengenai autoscaler yang terlambat, menambah pod di service yang tidak membutuhkan, serta menyamakan jumlah pod dengan kapasitas. Usulan solusinya adalah ECA-Scaler, sebuah controller yang memprediksi kebutuhan per service, melokalisasi bottleneck dari sinyal per pod, dan memverifikasi bahwa pod tambahan benar-benar menerima beban.</p>
+
+  <div class="grid g4" style="margin:4mm 0">
+    <div class="tile"><div class="t">Gagal saat burst, S1</div><div class="num">{{s1_fail}}</div><div class="d">15 pod, burst 200 RPS</div></div>
+    <div class="tile"><div class="t">Gagal saat burst, HPA CPU</div><div class="num">{{hpa_fail}}</div><div class="d">Pod tambahan Ready +28–35 s</div></div>
+    <div class="tile"><div class="t">Run dengan currency di limit</div><div class="num">{{cur_runs_sat}} / {{cur_runs}}</div><div class="d">Pod tersibuk ≥ 0,95 dari limit 200m</div></div>
+    <div class="tile"><div class="t">Pod currency bekerja</div><div class="num">10 / 20</div><div class="d">S3, koneksi gRPC menetap</div></div>
+  </div>
+
+  <h3>Daftar isi</h3>
+  <div class="toc">
+    <div><b>Bagian 1</b> <span>Cloud Experimental Environment</span><br>1.1 Komponen · 1.2 Cluster · 1.3 Application under test · 1.4 Setting replica · 1.5 Workload · 1.6 Metrik · 1.7 Prosedur dan rencana run · 1.8 Dataset</div>
+    <div><b>Bagian 2</b> <span>Fenomena dan penelusuran akar masalah</span><br>Alur penelusuran · Langkah 1 sampai dengan 8 · Jawaban empat pertanyaan soal · Pentingnya di cloud</div>
+    <div><b>Bagian 3</b> <span>Research problem dan rancangan solusi</span><br>Observasi · Research problem · Research question · ECA-Scaler: posisi terhadap penelitian lain, alur kendali, lima mekanisme, algoritma, implementasi · Rancangan evaluasi · Risiko dan rencana kerja</div>
+    <div><b>Bagian 4</b> <span>Alur presentasi dan batasan</span><br>Rencana 12 slide · Batasan · Lampiran A daftar run · Lampiran B eksplorasi awal</div>
+  </div>
+</section>
+
+<!-- ================= BAGIAN 1 ================= -->
+<section class="part">
+  <p class="kicker">Bagian 1</p>
+  <h1>Cloud Experimental Environment</h1>
+  <p class="lead">Implementasi environment, application under test, workload generator, monitoring, metrics collection serta penyimpanan hasil eksperimen.</p>
+
+  <p>Pada bagian ini akan dijelaskan mengenai environment yang digunakan sebagai research instrument. Hal-hal yang dibahas antara lain merupakan komponen yang dijalankan, spesifikasi cluster, aplikasi yang diuji, setting replica, skenario workload, metrik yang dikumpulkan, prosedur run serta struktur dataset yang dihasilkan.</p>
+
+  <h2>1.1 Komponen environment</h2>
+  <p>Seluruh komponen dijalankan pada satu host WSL2. Berikut merupakan komponen yang digunakan beserta versinya yang ditunjukkan pada Tabel 1.1.</p>
+  <p class="cap"><b>Tabel 1.1</b> Komponen Cloud Experimental Environment</p>
+  {{T_ENV}}
+  <p class="src">Sumber: <code>kubectl get nodes</code>, image deployment, konfigurasi Prometheus dan <code>experiment.env</code>.</p>
+
+  <h2>1.2 Spesifikasi cluster</h2>
+  <p>Cluster dibuat menggunakan kind dengan nama <code>mylab99</code>. Perlu diketahui bahwa setiap node kind merupakan container Docker pada host yang sama, sehingga keempat node berbagi 12 vCPU dan memory host yang sama. Kapasitas yang dilaporkan oleh setiap node ditunjukkan pada Tabel 1.2.</p>
+  <p class="cap"><b>Tabel 1.2</b> Node cluster</p>
+  {{T_NODE}}
+  <p class="src">Kapasitas tiap node adalah kapasitas host yang dilihat dari dalam container kind, bukan kapasitas terpisah.</p>
+
+  <h2>1.3 Application under test</h2>
+  <p>Application architecture yang dipilih adalah Online Boutique. Aplikasi ini terdiri dari 11 service yang ditulis dalam beberapa bahasa dan saling berkomunikasi menggunakan gRPC. Untuk <code>frontend</code> digunakan sebagai pintu masuk HTTP dari ingress. Sedangkan service lain hanya dipanggil oleh <code>frontend</code> atau oleh service lain. Detail resource dan probe dari setiap service ditunjukkan pada Tabel 1.3.</p>
+  <p class="cap"><b>Tabel 1.3</b> Service Online Boutique, resource dan liveness probe</p>
+  {{T_SVC}}
+  <p class="src">Sumber: spec deployment di cluster. Kolom terakhir menunjukkan apakah service dipanggil oleh beban halaman utama, dilihat dari CPU service saat run (service yang tidak dipanggil memakai CPU 0,00–0,02 dari limit).</p>
+  <p>Workload generator hanya meminta halaman utama toko (<code>GET /</code>). Pada halaman tersebut, <code>frontend</code> memanggil <code>productcatalogservice</code>, <code>currencyservice</code> untuk konversi harga, <code>cartservice</code> (yang memanggil <code>redis-cart</code>) dan juga <code>adservice</code>. Oleh karena itu, alur checkout, payment, shipping serta email tidak ikut teruji pada eksperimen ini. Hal tersebut akan dicatat kembali pada bagian batasan.</p>
+  <p>Struktur panggilan antar service ketika halaman utama dibuka digambarkan oleh Gambar 1.1. Nomor pada panah menunjukkan urutan panggilan di dalam handler halaman utama <code>frontend</code>. Urutan dan jumlah panggilan tersebut diambil dari kode Online Boutique, bukan dari tracing, sedangkan service mana yang benar-benar bekerja dibuktikan dari CPU setiap service pada Bagian 2.</p>
+  <figure class="diagram">
+  <svg viewBox="0 0 720 400" xmlns="http://www.w3.org/2000/svg" font-family="Inter" font-size="9.5">
+    <defs>
+      <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#3d4257"/></marker>
+      <marker id="ag" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#b8bcc8"/></marker>
+    </defs>
+    <!-- grup tidak dipanggil -->
+    <rect x="250" y="272" width="465" height="120" rx="12" fill="#f5f6f9" stroke="#b8bcc8" stroke-dasharray="4 3"/>
+    <text x="703" y="290" text-anchor="end" fill="#6b7080" font-size="8.5">Tidak dipanggil oleh halaman utama, tidak teruji (CPU 0,00–0,02 dari limit)</text>
+    <g fill="#ffffff" stroke="#b8bcc8" stroke-dasharray="3 2">
+      <rect x="262" y="330" width="80" height="40" rx="8"/><rect x="352" y="330" width="80" height="40" rx="8"/>
+      <rect x="442" y="330" width="80" height="40" rx="8"/><rect x="532" y="330" width="80" height="40" rx="8"/>
+      <rect x="622" y="330" width="80" height="40" rx="8"/>
+    </g>
+    <g fill="#6b7080" text-anchor="middle" font-size="8.5">
+      <text x="302" y="354">recommendation</text><text x="392" y="354">checkout</text><text x="482" y="354">payment</text>
+      <text x="572" y="354">shipping</text><text x="662" y="354">email</text>
+    </g>
+    <g stroke="#b8bcc8" stroke-width="1.2" fill="none" stroke-dasharray="3 2" marker-end="url(#ag)">
+      <path d="M320 205 V300 H302 V328"/><path d="M340 205 V310 H392 V328"/>
+      <path d="M432 350 H440"/><path d="M432 343 C 470 310, 540 310, 570 328"/><path d="M432 357 C 480 395, 620 395, 660 372"/>
+    </g>
+
+    <!-- jalur utama -->
+    <rect x="8" y="140" width="100" height="56" rx="10" fill="#f5f6f9" stroke="#d9dce4"/>
+    <text x="58" y="163" text-anchor="middle" font-family="Space Grotesk" font-weight="600" fill="#0b1033" font-size="10.5">Generator</text>
+    <text x="58" y="178" text-anchor="middle" fill="#6b7080" font-size="8">GET / · 50 → 200 RPS</text>
+    <rect x="130" y="140" width="100" height="56" rx="10" fill="#f5f6f9" stroke="#d9dce4"/>
+    <text x="180" y="163" text-anchor="middle" font-family="Space Grotesk" font-weight="600" fill="#0b1033" font-size="10.5">ingress-nginx</text>
+    <text x="180" y="178" text-anchor="middle" fill="#6b7080" font-size="8">HTTP</text>
+    <rect x="262" y="125" width="120" height="80" rx="12" fill="#fff2e3" stroke="#eb6834" stroke-width="1.4"/>
+    <text x="322" y="152" text-anchor="middle" font-family="Space Grotesk" font-weight="600" fill="#0b1033" font-size="12">frontend</text>
+    <text x="322" y="168" text-anchor="middle" fill="#3d4257" font-size="8.5">Go · HTTP</text>
+    <text x="322" y="182" text-anchor="middle" fill="#3d4257" font-size="8.5">5 / 8 / 16 pod</text>
+    <text x="322" y="196" text-anchor="middle" fill="#6b7080" font-size="7.5">S1 / S2 / S3</text>
+    <g stroke="#3d4257" stroke-width="1.4" fill="none" marker-end="url(#ah)">
+      <path d="M108 168 H128"/><path d="M230 168 H260"/>
+    </g>
+
+    <!-- service yang dipanggil -->
+    <g font-family="Space Grotesk" font-weight="600" font-size="10.5" fill="#0b1033">
+      <rect x="470" y="10" width="150" height="46" rx="10" fill="#eaf1fe" stroke="#2a78d6" stroke-width="2"/>
+      <text x="482" y="30">currencyservice</text>
+      <rect x="470" y="70" width="150" height="40" rx="10" fill="#ffffff" stroke="#d9dce4"/>
+      <text x="482" y="94">productcatalogservice</text>
+      <rect x="470" y="124" width="150" height="40" rx="10" fill="#ffffff" stroke="#d9dce4"/>
+      <text x="482" y="148">cartservice</text>
+      <rect x="470" y="178" width="150" height="40" rx="10" fill="#ffffff" stroke="#d9dce4"/>
+      <text x="482" y="202">adservice</text>
+      <rect x="640" y="124" width="75" height="40" rx="10" fill="#f5f6f9" stroke="#d9dce4"/>
+      <text x="677" y="148" text-anchor="middle">redis-cart</text>
+    </g>
+    <g font-size="8" fill="#6b7080">
+      <text x="482" y="44">Node.js · gRPC · bottleneck (CPU di limit)</text>
+      <text x="565" y="101" text-anchor="end"></text>
+    </g>
+    <g stroke="#3d4257" stroke-width="1.4" fill="none" marker-end="url(#ah)">
+      <path d="M382 140 C 420 140, 430 33, 468 33"/>
+      <path d="M382 155 C 425 155, 430 90, 468 90"/>
+      <path d="M382 166 C 425 166, 430 144, 468 144"/>
+      <path d="M382 190 C 425 190, 430 198, 468 198"/>
+      <path d="M620 144 H638"/>
+    </g>
+    <path d="M382 140 C 420 140, 430 33, 468 33" stroke="#2a78d6" stroke-width="3" fill="none" opacity=".35"/>
+    <!-- nomor urut -->
+    <g font-size="8" font-weight="600" text-anchor="middle" fill="#ffffff">
+      <circle cx="420" cy="62" r="9" fill="#2a78d6"/><text x="420" y="65">1,4</text>
+      <circle cx="433" cy="110" r="7.5" fill="#0b1033"/><text x="433" y="113">2</text>
+      <circle cx="440" cy="152" r="7.5" fill="#0b1033"/><text x="440" y="155">3</text>
+      <circle cx="440" cy="194" r="7.5" fill="#0b1033"/><text x="440" y="197">5</text>
+    </g>
+    <!-- keterangan urutan -->
+    <g font-size="8.2" fill="#3d4257">
+      <text x="8" y="232" font-family="Space Grotesk" font-weight="600" fill="#0b1033" font-size="9.5">Urutan panggilan untuk satu GET /</text>
+      <text x="8" y="248">1  GetSupportedCurrencies → currency</text>
+      <text x="8" y="261">2  ListProducts → productcatalog</text>
+      <text x="8" y="274">3  GetCart → cart → redis-cart</text>
+      <text x="8" y="287">4  Convert × jumlah produk → currency</text>
+      <text x="8" y="300">5  GetAds → ad</text>
+      <text x="8" y="318" fill="#2a78d6" font-weight="600">≈ 10 panggilan ke currency per halaman</text>
+      <text x="8" y="331" fill="#6b7080">semua lewat gRPC + ClusterIP (kube-proxy),</text>
+      <text x="8" y="344" fill="#6b7080">satu koneksi per pod frontend per service</text>
+    </g>
+  </svg>
+  <figcaption><b>Gambar 1.1</b> Struktur panggilan Online Boutique untuk halaman utama. Panah hitam: dipanggil oleh beban. Kotak abu-abu putus-putus: service yang hanya dipakai halaman lain, sehingga tidak teruji. Urutan panggilan berdasarkan kode handler halaman utama.</figcaption>
+  </figure>
+  <p>Dapat dilihat bahwa <code>currencyservice</code> dipanggil paling sering. Pada setiap halaman, <code>frontend</code> meminta daftar mata uang lalu mengonversi harga setiap produk yang ditampilkan, sehingga satu request halaman utama menghasilkan sekitar 10 panggilan ke currency. Sedangkan service lain hanya dipanggil satu kali per halaman. Hal tersebut menjelaskan kenapa currency menjadi service pertama yang jenuh saat beban naik. Selain itu, setiap pod <code>frontend</code> memegang satu koneksi gRPC ke setiap service melalui ClusterIP, sehingga pembagian beban ke pod di belakangnya bergantung pada pod <code>frontend</code>. Ketergantungan ini akan dibahas pada Langkah 6.</p>
+
+  <h2>1.4 Setting replica</h2>
+  <p>Untuk melihat pengaruh jumlah pod, digunakan tiga setting replica. Setting S1 merupakan baseline dengan 5 pod <code>frontend</code> dan 1 pod untuk service lain. Setting S2 dan S3 menambah pod pada service yang dipanggil oleh halaman utama. Jumlah pod tiap setting ditunjukkan pada Tabel 1.4.</p>
+  <p class="cap"><b>Tabel 1.4</b> Jumlah replica per service untuk setiap setting</p>
+  {{T_REP}}
+
+  <h2>1.5 Workload generator dan skenario</h2>
+  <p>Workload generator yang digunakan adalah <code>loadgen.py</code>. Generator ini mengirim request sesuai target RPS setiap detik tanpa menunggu request sebelumnya selesai (open-loop), dengan timeout 5 detik per request. Request yang melewati timeout maupun yang mendapat respons error dihitung sebagai gagal. Setiap detik, generator mencatat target RPS, jumlah request terkirim, sukses, gagal, rata-rata latency serta p95 latency. Terdapat beberapa pola workload yang digunakan, antara lain adalah sebagai berikut.</p>
+  <p class="cap"><b>Tabel 1.5</b> Skenario workload</p>
+  <table class="dense"><thead><tr><th>Skenario</th><th>Pola</th><th>Durasi</th><th>Dipakai pada</th></tr></thead><tbody>
+    <tr><td>Step load</td><td>10, 25, 50, 100, 150, 200 RPS naik lalu turun kembali ke 10 RPS, 60 detik per tahap</td><td>660 s</td><td>Fase 1, mencari kapasitas tiap setting</td></tr>
+    <tr><td>Burst 4× (detik 120)</td><td>50 RPS, detik 120 naik ke 200 RPS selama 60 detik, turun linier ke 50 RPS selama 360 detik, lalu 50 RPS</td><td>600 s</td><td>Fase 2 dan fase 4</td></tr>
+    <tr><td>Burst 4× (detik 240)</td><td>Sama seperti di atas, burst dimulai pada detik 240 supaya autoscaler dan pre-scale sempat bekerja</td><td>720 s</td><td>Fase 3</td></tr>
+    <tr><td>Flash sale baseline</td><td>100 → 600 RPS dan 10 → 400 RPS, burst 60 detik</td><td>600 s</td><td>Fase 0, dua run awal Tugas 1</td></tr>
+  </tbody></table>
+  <p class="src">Nilai 50 RPS (L0) diambil dari Fase 1 sebagai beban tertinggi di mana S1 masih memenuhi SLO. Burst 4× berarti 200 RPS.</p>
+
+  <h2>1.6 Metrik dan cara pengumpulan</h2>
+  <p>Metrik dikumpulkan dari dua sumber. Yang pertama yaitu workload generator untuk gejala yang dirasakan pengguna. Yang kedua adalah Prometheus untuk sisi ingress, cluster maupun setiap pod. Setelah run selesai, collector menjalankan query range dengan step 1 detik pada window run yang sama, lalu hasilnya disimpan per metrik dan digabung ke <code>combined.csv</code>. Berikut merupakan katalog metrik beserta query yang digunakan yang ditunjukkan pada Tabel 1.6.</p>
+  <p class="cap"><b>Tabel 1.6</b> Katalog metrik yang dikumpulkan setiap run</p>
+  {{T_METRIC}}
+  <p class="src">APP pada query merupakan pola nama ke-11 service. Sumber: <code>metrics/collection-status.csv</code> dari run fase 4.</p>
+  <p>Perlu diketahui bahwa interval scrape Prometheus adalah 30 detik dan metrik rate memakai window 1 menit. Data per detik merupakan hasil query step 1 detik di atas sampel tersebut, sehingga waktu mulainya suatu kejadian dari metrik Prometheus bisa bergeser beberapa detik. Sedangkan data dari workload generator benar-benar tercatat per detik. Oleh karena itu, waktu kegagalan diambil dari workload generator, sementara waktu kejenuhan dari Prometheus dibaca sebagai perkiraan.</p>
+  <p>Dari metrik per pod tersebut, diturunkan beberapa ukuran yang dipakai berulang kali pada Bagian 2. Definisinya adalah sebagai berikut.</p>
+  <table class="dense"><thead><tr><th style="width:26%">Ukuran turunan</th><th>Definisi</th></tr></thead><tbody>
+    <tr><td>Window burst</td><td>5 detik sebelum burst mulai sampai 60 detik setelah burst berakhir</td></tr>
+    <tr><td>CPU pod tersibuk / limit</td><td>Nilai tertinggi dari CPU satu pod dibagi limit CPU service-nya selama window burst. Nilai 1,0 berarti pod tersebut memakai seluruh limit</td></tr>
+    <tr><td>Pod jenuh</td><td>Pod dengan CPU ≥ 0,85 dari limit selama minimal 3 detik berturut-turut</td></tr>
+    <tr><td>Pod bekerja</td><td>Pod dengan rata-rata CPU di window burst lebih dari 10% limit</td></tr>
+    <tr><td>Ketimpangan</td><td>CPU rata-rata pod paling sibuk dibagi rata-rata CPU semua pod yang bekerja pada service yang sama</td></tr>
+    <tr><td>Detik lolos SLO</td><td>Jumlah detik dalam 60 detik burst dengan p95 &lt; 300 ms dan gagal &lt; 1%</td></tr>
+  </tbody></table>
+
+  <h2>1.7 Prosedur dan rencana run</h2>
+  <p>Seluruh run dijalankan secara otomatis oleh <code>plan/run_plan.py</code> dengan urutan yang diacak menggunakan seed tetap. Sebelum setiap run, cluster di-scale ke setting target dan ditunggu sampai semua pod Ready. Lalu dilakukan pemanasan 120 detik pada 25 RPS, dilanjutkan pemanasan 30 detik pada 5 RPS dari runner, baru kemudian pengukuran dimulai. Setelah run selesai, collector menunggu 20 detik supaya Prometheus menyelesaikan scrape terakhir. SLO ditetapkan sebelum run, yaitu p95 &lt; 300 ms dan request gagal &lt; 1%. Rencana run dibagi menjadi lima fase yang ditunjukkan pada Tabel 1.7.</p>
+  <p class="cap"><b>Tabel 1.7</b> Fase eksperimen</p>
+  <table class="dense"><thead><tr><th>Fase</th><th>Isi</th><th class="n">Run</th><th>Tanggal</th></tr></thead><tbody>
+    <tr><td>0 Baseline</td><td>Flash sale pada S1, dua profil</td><td class="n">2</td><td>2 Nov</td></tr>
+    <tr><td>1 Kapasitas</td><td>Step load pada S1, S2, S3, masing-masing 2 kali</td><td class="n">6</td><td>2 Nov</td></tr>
+    <tr><td>2 Burst statis</td><td>Burst 4× pada S1, S2, S3 (3 kali) ditambah S2 dengan pod yang baru di-scale (3 kali)</td><td class="n">12</td><td>2 Nov</td></tr>
+    <tr><td>3 Autoscale</td><td>Mulai dari S1, target S3: HPA CPU (target 50% dari request), pre-scale 60 detik dan 180 detik sebelum burst, masing-masing 3 kali</td><td class="n">9</td><td>2 Nov</td></tr>
+    <tr><td>4 Verifikasi</td><td>Kontrol S1 (1 kali), S1 dengan limit CPU currency 1000m (3 kali), S3 dengan snapshot koneksi conntrack (2 kali)</td><td class="n">6</td><td>1 Des</td></tr>
+    <tr><td colspan="2"><b>Total</b></td><td class="n"><b>35</b></td><td></td></tr>
+  </tbody></table>
+
+  <h2>1.8 Dataset</h2>
+  <p>Setiap run menghasilkan satu folder di <code>results/</code> dengan struktur yang sama. Dengan begitu, run mana pun bisa dianalisis ulang dengan skrip yang sama. Struktur folder tersebut ditunjukkan pada Tabel 1.8, sedangkan daftar ke-35 run berada di Lampiran A.</p>
+  <p class="cap"><b>Tabel 1.8</b> Isi folder satu run</p>
+  <table class="dense"><thead><tr><th style="width:30%">File</th><th>Isi</th></tr></thead><tbody>
+    <tr><td><code>workload.csv</code></td><td>Data generator per detik</td></tr>
+    <tr><td><code>metrics/&lt;metrik&gt;.csv</code></td><td>Satu file per metrik Prometheus pada Tabel 1.6, format timestamp, series (nama pod), value</td></tr>
+    <tr><td><code>metrics/collection-status.csv</code></td><td>Status, jumlah baris dan query tiap metrik</td></tr>
+    <tr><td><code>combined.csv</code></td><td>Gabungan workload dan metrik per detik</td></tr>
+    <tr><td><code>metadata.json</code>, <code>cell.json</code></td><td>Profil, window pengukuran, replica, fase dan parameter sel</td></tr>
+    <tr><td><code>events.json</code>, <code>pods-end.json</code>, <code>currency-connections.csv</code></td><td>Khusus fase 4: event Kubernetes, daftar pod, snapshot koneksi tiap 5 detik</td></tr>
+  </tbody></table>
+  <p>Tabel metrik pada laporan ini dihitung oleh <code>analysis/report_metrics.py</code> dan <code>analysis/verification.py</code>, lalu disusun oleh <code>analysis/report_build.py</code>, sehingga setiap angka dapat ditelusuri kembali ke file run.</p>
+</section>
+
+<!-- ================= BAGIAN 2 ================= -->
+<section class="part">
+  <p class="kicker">Bagian 2</p>
+  <h1>Fenomena dan penelusuran akar masalah</h1>
+  <p class="lead">Dari gejala yang dirasakan pengguna sampai service dan mekanisme penyebabnya, langkah demi langkah dengan metrik di setiap langkah.</p>
+
+  <p>Pada bagian ini akan dijelaskan fenomena yang ditemukan beserta cara menelusuri asal-muasalnya. Penelusuran tidak langsung menebak service mana yang bermasalah. Melainkan dilakukan bertahap, di mana setiap langkah menjawab satu pertanyaan dengan metrik tertentu, lalu jawabannya menentukan pertanyaan pada langkah berikutnya. Urutan langkah tersebut digambarkan sebagai berikut.</p>
+  <div class="flow">
+    <div><b>1 Gejala</b>gagal dan p95 di sisi pengguna</div>
+    <div><b>2 Platform</b>ingress dan host jenuh?</div>
+    <div><b>3 Resource</b>service mana, CPU atau memory?</div>
+    <div><b>4 Waktu</b>jenuh dulu atau gagal dulu?</div>
+    <div><b>5 Kapasitas</b>titik lutut step load</div>
+    <div><b>6 Distribusi</b>kenapa pod tambahan tidak membantu?</div>
+    <div class="dark"><b>7 Verifikasi</b>uji sebab-akibat</div>
+    <div><b>8 Scaling</b>kenapa HPA terlambat?</div>
+  </div>
+  <p>Kelompok run yang dibandingkan pada bagian ini beserta singkatannya di tabel adalah sebagai berikut: <b>S1</b> statis (15 pod), <b>S2</b> statis (36 pod), <b>S2b</b> S2 dengan pod yang baru di-scale, <b>S3</b> statis (67 pod), <b>HPA</b> CPU, <b>PS60</b> dan <b>PS180</b> pre-scale 60 dan 180 detik sebelum burst, <b>S1k</b> kontrol S1 fase 4, <b>S1+L</b> S1 dengan limit CPU currency 1000m, serta <b>S3k</b> S3 fase 4 dengan snapshot koneksi. Semua kelompok memakai burst 4× yang sama, yaitu 50 → 200 RPS selama 60 detik.</p>
+
+  <!-- Langkah 1 -->
+  <div class="stepwrap"><div class="step-h"><div class="no">1</div><h2>Gejala di sisi pengguna</h2></div>
+  <div class="qa"><div><b>Pertanyaan</b>Apa yang dirasakan pengguna saat burst, dan pada kondisi apa?</div><div><b>Metrik</b><code>workload.csv</code>: gagal per detik, p95 per detik, sukses per detik</div><div class="ans"><b>Temuan</b>S1 gagal {{s1_fail}}, HPA {{hpa_fail}}. Pod lebih banyak menghilangkan gagal, bukan latency</div></div></div>
+  <p>Langkah pertama adalah mengukur apa yang benar-benar dirasakan pengguna. Untuk setiap kelompok dihitung persentase request gagal selama 60 detik burst, p95 median selama burst, p95 tertinggi sepanjang run, jumlah request sukses per detik, kapan kegagalan pertama muncul serta berapa detik dari 60 detik burst yang memenuhi SLO. Hasilnya ditunjukkan pada Tabel 2.1.</p>
+  <p class="cap"><b>Tabel 2.1</b> Gejala sisi pengguna saat burst 4×, rentang antar run</p>
+  {{T_USER}}
+  <p class="src">Gagal mulai dihitung dari detik burst mulai. Tanda "–" berarti tidak ada request gagal. p95 dibatasi timeout generator sekitar 5 detik, sehingga nilai sekitar 5.000 ms berarti request menunggu sampai timeout.</p>
+  <p>Dapat dilihat bahwa S1 tidak mampu melayani burst sama sekali. Hampir 9 dari 10 request gagal, kegagalan muncul sekitar 10 detik setelah burst dimulai dan hanya 2 detik dari 60 detik burst yang memenuhi SLO. HPA CPU mengurangi kegagalan, tetapi masih {{hpa_fail}} request gagal. Sedangkan S3, pre-scale maupun S1 dengan limit currency yang dinaikkan berhasil membuat kegagalan menjadi 0%. Akan tetapi, kegagalan 0% tidak berarti latency sehat. Pada S3 dengan 67 pod, p95 median saat burst masih mencapai sekitar 580 ms pada dua dari tiga run, dan pada kedua run tersebut hanya 1 detik yang lolos SLO. Hal ini menjadi petunjuk pertama bahwa menambah pod tidak otomatis menambah kapasitas.</p>
+  <figure><img src="figures/03-strategi-burst.png"><figcaption><b>Gambar 2.1</b> Gagal dan p95 saat burst untuk 10 kelompok (27 run burst). Satu titik per run, warna menunjukkan keluarga strategi, garis hitam adalah median.</figcaption></figure>
+  <p>Selain burst, kapasitas tiap setting diukur menggunakan step load. Setiap tahap berlangsung 60 detik dan metrik diambil dari 40% akhir tahap supaya transisi tidak ikut terhitung. Hasil untuk tahap naik ditunjukkan pada Tabel 2.2. Kolom service berisi CPU rata-rata pod tersibuk dibagi limit.</p>
+  <p class="cap"><b>Tabel 2.2</b> Step load tahap naik: gejala dan CPU pod tersibuk per service (median 2 run)</p>
+  <p class="legend">Warna: <span class="cell warn">≥ 0,70</span> mendekati limit, <span class="cell hot">≥ 0,85</span> jenuh.</p>
+  {{T_STEP}}
+  <p>Dari Tabel 2.2 didapatkan kapasitas yang lolos SLO, yaitu 50 RPS untuk S1, 200 RPS untuk S2 dan 150 RPS untuk S3. Tentunya hasil ini janggal, karena S3 dengan 67 pod justru memiliki kapasitas lebih rendah dari S2 dengan 36 pod. Selain itu, sejak tahap step load pun sudah terlihat satu kolom yang lebih dulu memerah dibanding kolom lainnya, yaitu <code>currencyservice</code>.</p>
+
+  <!-- Langkah 2 -->
+  <div class="stepwrap"><div class="step-h"><div class="no">2</div><h2>Menyingkirkan ingress dan host</h2></div>
+  <div class="qa"><div><b>Pertanyaan</b>Apakah hambatan ada di pintu masuk (ingress) atau di host yang penuh?</div><div><b>Metrik</b><code>ingress_cpu</code>, <code>ingress_p95_ms</code>, <code>ingress_5xx_rate</code>, jumlah CPU semua pod, <code>ready_pods</code></div><div class="ans"><b>Temuan</b>Ingress hanya {{ing_cpu}} core dan CPU semua pod {{cpu_all}} core dari 12 core. Bukan platform</div></div></div>
+  <p>Sebelum memeriksa service satu per satu, perlu dipastikan bahwa hambatan bukan berasal dari ingress maupun host. Jika ingress controller atau host sudah penuh, maka semua service akan terlihat lambat dan penelusuran per service menjadi tidak bermakna. Berikut merupakan metrik ingress dan cluster selama window burst yang ditunjukkan pada Tabel 2.3.</p>
+  <p class="cap"><b>Tabel 2.3</b> Ingress dan cluster selama window burst, rentang antar run</p>
+  {{T_PLAT}}
+  <p class="src">p95 ingress dihitung dari histogram durasi request ingress-nginx dengan window 1 menit, sehingga nilainya ikut naik ketika request menunggu service di belakangnya.</p>
+  <p>Dapat dilihat bahwa CPU ingress controller paling tinggi hanya sekitar 0,2 core, dan jumlah CPU seluruh pod aplikasi paling tinggi sekitar 3 core dari 12 core host. Pada S1 yang gagal paling parah, seluruh pod aplikasi bahkan hanya memakai {{cpu_s1}} core secara keseluruhan. Dengan demikian, ingress maupun host tidak jenuh. p95 ingress memang ikut naik, tetapi hal tersebut dikarenakan ingress menunggu respons dari <code>frontend</code>, bukan karena ingress sendiri kehabisan resource. Oleh karena itu, penelusuran dilanjutkan ke dalam aplikasi.</p>
+
+  <!-- Langkah 3 -->
+  <div class="stepwrap"><div class="step-h"><div class="no">3</div><h2>Resource per service</h2></div>
+  <div class="qa"><div><b>Pertanyaan</b>Service mana yang jenuh, dan resource apa: CPU, memory atau jaringan?</div><div><b>Metrik</b>Per pod: <code>cpu_usage</code>, <code>memory_working_set</code>, <code>network_rx/tx</code>, <code>restarts</code></div><div class="ans"><b>Temuan</b>Hanya <code>currencyservice</code> yang CPU-nya di limit. Memory maksimal {{mem_max}} dari limit</div></div></div>
+  <p>Pada langkah ini, setiap metrik per pod dikelompokkan berdasarkan service, lalu dihitung untuk window burst setiap run. Nilai pada tabel merupakan median antar run dalam satu kelompok. Tabel pertama adalah CPU pod tersibuk terhadap limit yang ditunjukkan pada Tabel 2.4. Ukuran ini dipilih karena satu pod yang penuh sudah cukup untuk membuat request yang diarahkan ke pod tersebut menunggu, walaupun rata-rata service terlihat rendah.</p>
+  <p class="cap"><b>Tabel 2.4</b> CPU pod tersibuk / limit per service (median antar run)</p>
+  <p class="legend">Warna: <span class="cell warn">≥ 0,70</span> mendekati limit, <span class="cell hot">≥ 0,85</span> jenuh. Limit currency pada S1+L adalah 1000m, kolom lain 200m.</p>
+  {{T_CPU_PEAK}}
+  <p>Dapat dilihat bahwa <code>currencyservice</code> menyentuh limit di setiap kelompok yang memakai limit 200m. Pada {{cur_runs_sat}} dari {{cur_runs}} run tersebut, puncak pod tersibuk mencapai 0,95 atau lebih. Service lain yang dipanggil oleh halaman utama masih jauh di bawah limit, kecuali <code>frontend</code> pada beberapa kelompok. Pada S1, ketika 89% request gagal, CPU pod <code>frontend</code> tersibuk hanya {{fe_s1}} dari limit. Untuk melihat apakah puncak tersebut hanya sesaat, digunakan juga CPU rata-rata pod yang bekerja yang ditunjukkan pada Tabel 2.5.</p>
+  <p class="cap"><b>Tabel 2.5</b> CPU rata-rata pod yang bekerja / limit selama window burst</p>
+  {{T_CPU_BUSY}}
+  <p>Selain rasio terhadap limit, jumlah CPU dalam satuan core per service juga dihitung untuk melihat berapa besar kerja yang sebenarnya dilakukan oleh setiap service. Hasilnya ditunjukkan pada Tabel 2.6.</p>
+  <p class="cap"><b>Tabel 2.6</b> Jumlah CPU semua pod per service, puncak selama window burst (core)</p>
+  {{T_CPU_CORE}}
+  <p>Dapat dilihat bahwa pada S1, <code>currencyservice</code> hanya mendapat sekitar 0,2 core karena dibatasi limit, padahal pada S1+L dengan beban yang sama service tersebut memakai sekitar 0,7 core. Artinya kebutuhan CPU <code>currencyservice</code> saat burst kira-kira 3,5 kali dari limit yang diberikan. Langkah berikutnya adalah memeriksa memory, jaringan serta restart untuk memastikan bahwa CPU memang satu-satunya resource yang bermasalah.</p>
+  <p class="cap"><b>Tabel 2.7</b> Memory working set pod tersibuk / limit memory</p>
+  <p class="legend">Warna: <span class="cell warn">≥ 0,80</span>, <span class="cell hot">≥ 0,90</span>.</p>
+  {{T_MEM}}
+  <p class="cap"><b>Tabel 2.8</b> Lalu lintas masuk (receive) semua pod per service, puncak (KB/detik)</p>
+  {{T_RX}}
+  <p class="cap"><b>Tabel 2.9</b> Lalu lintas keluar (transmit) semua pod per service, puncak (KB/detik)</p>
+  {{T_TX}}
+  <p class="cap"><b>Tabel 2.10</b> Restart container per service selama run (median antar run)</p>
+  {{T_RST}}
+  <p>Berdasarkan Tabel 2.7 sampai dengan Tabel 2.10, memory tertinggi hanya {{mem_max}} dari limit sehingga tidak ada service yang kehabisan memory. Lalu lintas jaringan tertinggi berada di <code>frontend</code> dengan sekitar 1 MB per detik, disusul <code>currencyservice</code> sekitar 400 KB per detik. Besaran tersebut tentunya jauh di bawah kemampuan jaringan antar container pada satu host, sehingga jaringan bukan hambatan. Sedangkan restart hanya terjadi pada <code>currencyservice</code>, dan hanya pada kelompok yang dimulai dari satu pod currency (S1, S1k dan HPA). Dengan begitu, kandidat penyebab mengerucut pada satu service dan satu resource, yaitu CPU <code>currencyservice</code>.</p>
+  <figure><img src="figures/04-heatmap-saturasi.png"><figcaption><b>Gambar 2.2</b> CPU pod tersibuk / limit per service dan kelompok, median antar run (27 run burst). Angka tebal berarti ≥ 0,85. Pada S1+L, limit currency adalah 1000m.</figcaption></figure>
+</section>
+
+<section>
+  <!-- Langkah 4 -->
+  <div class="stepwrap"><div class="step-h"><div class="no">4</div><h2>Urutan waktu: jenuh dulu atau gagal dulu</h2></div>
+  <div class="qa"><div><b>Pertanyaan</b>Apakah currency jenuh sebelum request gagal, atau baru jenuh sebagai akibat?</div><div><b>Metrik</b>Detik pertama pod currency jenuh (≥ 0,85 selama 3 s) dibanding detik pertama gagal di generator</div><div class="ans"><b>Temuan</b>Pada S1, currency sudah jenuh sejak sebelum burst. Gagal menyusul +8 sampai +11 s</div></div></div>
+  <p>Kejenuhan pada satu service belum tentu menjadi penyebab. Bisa saja service tersebut jenuh karena ikut terdampak dari service lain. Oleh karena itu, perlu dilihat urutan waktunya. Jika sebuah service sudah jenuh sebelum request mulai gagal, maka service tersebut lebih mungkin menjadi penyebab. Berikut merupakan perbandingan waktu jenuh <code>currencyservice</code> dan <code>frontend</code> dengan waktu gagal yang ditunjukkan pada Tabel 2.11.</p>
+  <p class="cap"><b>Tabel 2.11</b> Urutan waktu kejenuhan dan kegagalan (detik relatif terhadap burst mulai)</p>
+  {{T_ONSET}}
+  <p class="src">Nilai −5 merupakan awal window, artinya service sudah jenuh sejak sebelum burst dimulai. Waktu jenuh dari Prometheus bisa bergeser beberapa detik (sub bab 1.6).</p>
+  <p>Dapat dilihat bahwa pada S1 dan HPA, <code>currencyservice</code> sudah berada di limit sejak sebelum burst dimulai. Hal tersebut dikarenakan satu pod currency sudah memakai hampir seluruh limit pada beban normal 50 RPS. Ketika burst datang, tidak ada ruang tambahan sama sekali dan kegagalan menyusul sekitar 10 detik kemudian. Pada kelompok dengan banyak pod, currency jenuh sekitar 30 sampai dengan 40 detik setelah burst, yang sejalan dengan p95 yang memburuk pada paruh kedua burst. Sedangkan <code>frontend</code> hanya jenuh pada S1+L, yaitu ketika currency sudah tidak lagi menghambat. Temuan ini akan dibahas kembali pada Langkah 7.</p>
+  <figure><img src="figures/04-timeline-s1-statis.png"><figcaption><b>Gambar 2.3</b> S1 statis run 1. Atas: CPU pod tersibuk / limit untuk lima service yang dipanggil halaman utama. Bawah: request gagal per detik.</figcaption></figure>
+
+  <!-- Langkah 5 -->
+  <div class="stepwrap"><div class="step-h"><div class="no">5</div><h2>Titik kapasitas dari step load</h2></div>
+  <div class="qa"><div><b>Pertanyaan</b>Apakah titik di mana p95 mulai naik sama dengan titik currency mendekati limit?</div><div><b>Metrik</b>Step load per tahap: p95, gagal, CPU pod tersibuk per service (Tabel 2.2)</div><div class="ans"><b>Temuan</b>Ya. p95 naik tajam ketika currency mencapai 0,9–1,0 di semua setting</div></div></div>
+  <p>Jika <code>currencyservice</code> memang membatasi kapasitas, maka p95 seharusnya mulai naik tepat ketika CPU service tersebut mendekati limit, dan bukan ketika service lain mendekati limit. Hubungan tersebut digambarkan oleh Gambar 2.4, sedangkan angka per tahap sudah ditunjukkan pada Tabel 2.2.</p>
+  <figure><img src="figures/04-step-p95-currency.png"><figcaption><b>Gambar 2.4</b> Step load tahap naik. Kiri: p95 per tahap. Kanan: CPU pod currency tersibuk / limit.</figcaption></figure>
+  <p>Pada S1, currency sudah 0,99 dari limit pada 50 RPS dan p95 mulai naik ke 132 ms. Pada 100 RPS p95 melewati 300 ms, dan pada 150 RPS hampir semua request gagal. Pada S2 dan S3, currency baru mencapai 0,96 sampai dengan 1,03 dari limit pada 150 sampai dengan 200 RPS, sama dengan tahap di mana p95 mulai naik. Sedangkan <code>frontend</code> pada S1 hanya sekitar 0,3 dari limit ketika request sudah gagal. Selain itu, menambah pod dari S2 ke S3 tidak menggeser titik tersebut, karena CPU pod currency tersibuk pada S2 dan S3 hampir sama di setiap tahap. Hal ini menjadi petunjuk kedua bahwa pod tambahan pada currency tidak ikut membagi beban.</p>
+  <figure><img src="figures/04-step-service.png"><figcaption><b>Gambar 2.5</b> CPU pod tersibuk / limit per service pada step load tahap naik, per setting.</figcaption></figure>
+</section>
+
+<section>
+  <!-- Langkah 6 -->
+  <div class="stepwrap"><div class="step-h"><div class="no">6</div><h2>Distribusi beban antar pod</h2></div>
+  <div class="qa"><div><b>Pertanyaan</b>Kenapa 20 pod currency (S3) tidak lebih baik dari 10 pod (S2)?</div><div><b>Metrik</b>Pod bekerja per service, ketimpangan, snapshot conntrack koneksi <code>frontend</code> → pod currency</div><div class="ans"><b>Temuan</b>Hanya 8–10 dari 20 pod currency yang bekerja. Satu koneksi gRPC per frontend, menetap</div></div></div>
+  <p>Petunjuk dari Langkah 1 dan Langkah 5 adalah bahwa menambah pod tidak menambah kapasitas. Untuk membuktikannya, dihitung berapa pod dari setiap service yang benar-benar bekerja, dibandingkan dengan jumlah pod yang ada. Hasilnya ditunjukkan pada Tabel 2.12 dalam format pod bekerja / pod terlihat.</p>
+  <p class="cap"><b>Tabel 2.12</b> Pod bekerja / pod terlihat per service (median antar run)</p>
+  {{T_BUSY}}
+  <p class="src">Pod terlihat mencakup semua pod yang muncul selama window, termasuk pod baru dari HPA.</p>
+  <p class="cap"><b>Tabel 2.13</b> Ketimpangan: CPU pod paling sibuk / rata-rata pod yang bekerja</p>
+  {{T_IMB}}
+  <p>Dapat dilihat bahwa pada S3 dan pre-scale, hanya sekitar setengah dari 20 pod <code>currencyservice</code> yang bekerja, dan pod paling sibuk memakai sekitar 1,8 sampai dengan 2,2 kali rata-rata pod yang bekerja. Sedangkan <code>frontend</code> yang menerima request dari ingress selalu bekerja di semua pod. Perbedaan ini mengarah ke cara request dari <code>frontend</code> dibagi ke pod currency.</p>
+  <p>Untuk memeriksanya secara langsung, pada fase 4 tabel NAT (conntrack) di ketiga worker dibaca setiap 5 detik selama run S3. Dari tabel tersebut dapat diketahui ke pod currency mana setiap koneksi dari <code>frontend</code> diarahkan oleh kube-proxy. Hasilnya, setiap pod <code>frontend</code> memegang tepat satu koneksi TCP ke <code>currencyservice</code>, dan koneksi yang sama tetap ada di 24 dari 24 snapshot selama window burst. Dari 16 koneksi tersebut, hanya 10 dari 20 pod currency yang mendapat koneksi, dekat dengan harapan 11,2 pod jika 16 koneksi dipasang secara acak ke 20 pod. Hubungan antara jumlah koneksi dan CPU pod ditunjukkan pada Tabel 2.14.</p>
+  <p>Peta koneksi pada detik burst dimulai untuk salah satu run S3 digambarkan oleh Gambar 2.6. Setiap garis merupakan satu koneksi TCP dari pod <code>frontend</code> ke pod <code>currencyservice</code> yang dipilih oleh kube-proxy.</p>
+  <figure class="diagram">{{FIG_CONN}}<figcaption><b>Gambar 2.6</b> Koneksi frontend ke currencyservice pada run S3 fase 4 r2, dari snapshot conntrack saat burst dimulai. Angka di kanan adalah CPU rata-rata pod saat burst dibagi limit.</figcaption></figure>
+  <p>Dapat dilihat bahwa {{conn_used}} dari 20 pod currency mendapat koneksi, sedangkan sisanya menganggur. Pada run ini, kelima pod <code>frontend</code> yang sudah ada sebelum scale-up ({{conn_old}} pod, oranye) semuanya tetap terhubung ke satu pod currency lama yang sama, karena koneksi mereka dibuat ketika pod currency baru belum ada. Akibatnya pod tersebut menerima beban paling besar. Perlu diketahui juga bahwa dengan 16 pod <code>frontend</code> dan satu koneksi per pod, paling banyak hanya 16 dari 20 pod currency yang mungkin menerima beban. Pada S2, dengan 8 pod <code>frontend</code> dan 10 pod currency, batas tersebut adalah 8 pod. Dengan kata lain, kapasitas currency yang dapat dipakai dibatasi oleh jumlah dan umur pod <code>frontend</code>, bukan hanya oleh jumlah pod currency itu sendiri.</p>
+  <p class="cap"><b>Tabel 2.14</b> CPU pod currency berdasarkan jumlah frontend yang terhubung (S3, 2 run, 40 pod)</p>
+  {{T_CONN}}
+  <figure class="w70"><img src="figures/05-koneksi-cpu.png"><figcaption><b>Gambar 2.7</b> Setiap titik satu pod currency. Sumbu x: jumlah frontend terhubung. Sumbu y: CPU rata-rata saat burst / limit.</figcaption></figure>
+  <p>Semua pod tanpa koneksi hampir tidak memakai CPU, sedangkan semua pod dengan koneksi bekerja, dan CPU pod naik sebanding dengan jumlah <code>frontend</code> yang terhubung (korelasi 0,96). Hal ini dikarenakan gRPC mengirim seluruh request melalui satu koneksi yang berumur panjang, sementara kube-proxy hanya memilih pod tujuan ketika koneksi dibuat. Dengan demikian, pod currency yang ditambahkan setelah <code>frontend</code> terhubung tidak akan menerima request sampai koneksi tersebut dibuat ulang.</p>
+
+  <!-- Langkah 7 -->
+  <div class="stepwrap"><div class="step-h"><div class="no">7</div><h2>Verifikasi sebab-akibat</h2></div>
+  <div class="qa"><div><b>Pertanyaan</b>Apakah currency benar-benar penyebab, bukan sekadar berkorelasi? Kenapa pod-nya restart?</div><div><b>Metrik</b>Run kontrol, run dengan hanya limit currency diubah, event kubelet</div><div class="ans"><b>Temuan</b>Limit currency 200m → 1000m: gagal 89% → 0%. Restart karena liveness probe timeout 1 s</div></div></div>
+  <p>Langkah 1 sampai dengan Langkah 6 masih bersifat korelasi. Untuk membuktikan sebab-akibat, dilakukan intervensi dengan mengubah satu variabel saja. Pada fase 4, limit CPU <code>currencyservice</code> dinaikkan dari 200m menjadi 1000m, sedangkan jumlah pod (S1, 15 pod), service lain serta beban dibiarkan sama. Sebelumnya dijalankan satu run kontrol S1 untuk memastikan environment masih sama dengan run 2 November. Hasilnya ditunjukkan pada Tabel 2.15.</p>
+  <p class="cap"><b>Tabel 2.15</b> Hasil verifikasi fase 4 dibanding baseline</p>
+  {{T_VERIF}}
+  <figure><img src="figures/05-timeline-limit.png"><figcaption><b>Gambar 2.8</b> S1 baseline dan S1 dengan limit currency 1000m. Atas: CPU currencyservice. Bawah: request gagal per detik.</figcaption></figure>
+  <p>Dapat dilihat bahwa run kontrol menghasilkan kegagalan 89,1%, sama dengan baseline, sehingga baseline lama sah dipakai sebagai pembanding. Ketika hanya limit currency yang dinaikkan, kegagalan turun menjadi 0% pada 3 dari 3 run, p95 median turun dari sekitar 5.000 ms menjadi sekitar 90 ms dan restart hilang. Karena service lain tidak diubah, hasil ini membuktikan bahwa CPU <code>currencyservice</code> merupakan penyebab kegagalan pada S1.</p>
+  <p>Perlu diketahui bahwa setelah currency tidak lagi menghambat, CPU pod <code>frontend</code> tersibuk naik menjadi {{fe_s1l}} dari limit dan jenuh mulai sekitar +{{fe_s1l_on}} detik (Tabel 2.4 dan Tabel 2.11). Artinya bottleneck berpindah ke <code>frontend</code>, walaupun pada beban ini SLO masih terpenuhi. Temuan tersebut menunjukkan bahwa bottleneck bersifat dinamis dan harus dievaluasi ulang setiap kali kapasitas berubah.</p>
+  <p>Untuk penyebab restart, event kubelet selama run kontrol dikumpulkan dan disaring hanya untuk window pengukuran. Hasilnya ditunjukkan pada Tabel 2.16.</p>
+  <p class="cap"><b>Tabel 2.16</b> Event kubelet untuk currencyservice pada run kontrol S1</p>
+  {{T_EVENTS}}
+  <p>Manifest memakai liveness probe gRPC dengan timeout 1 detik dan failure threshold 3. Pod yang CPU-nya di limit tidak mampu menjawab health check dalam 1 detik sebanyak tiga kali berturut-turut, sehingga kubelet mematikan container tersebut. Pada S1, hal ini berarti satu-satunya pod currency hilang tepat saat beban tertinggi. Event yang sama tidak muncul pada run dengan limit 1000m.</p>
+
+  <!-- Langkah 8 -->
+  <div class="stepwrap"><div class="step-h"><div class="no">8</div><h2>Kenapa autoscaler terlambat</h2></div>
+  <div class="qa"><div><b>Pertanyaan</b>HPA sudah menambah pod. Kenapa request tetap gagal?</div><div><b>Metrik</b>Waktu pod dibuat dan Ready (kube-state-metrics), <code>ready_pods</code>, gagal per detik</div><div class="ans"><b>Temuan</b>Gagal mulai +10–21 s, pod tambahan pertama Ready +28–35 s, kapasitas penuh +122–185 s</div></div></div>
+  <p>Langkah terakhir adalah melihat kenapa HPA berbasis CPU tidak mampu mencegah kegagalan. Untuk setiap run HPA dicatat waktu setiap tahap scale-out relatif terhadap burst mulai. Tahapan tersebut ditunjukkan pada Tabel 2.17.</p>
+  <p class="cap"><b>Tabel 2.17</b> Tahap scale-out HPA CPU (3 run)</p>
+  <table class="dense"><thead><tr><th>Tahap</th><th class="n">Detik setelah burst mulai</th></tr></thead><tbody>
+    <tr><td>Pod pertama dibuat oleh HPA (deteksi)</td><td class="n">+2 sampai +17</td></tr>
+    <tr><td>Kegagalan mulai</td><td class="n">+10 sampai +21</td></tr>
+    <tr><td>Pod tambahan pertama Ready</td><td class="n">+28 sampai +35</td></tr>
+    <tr><td>Kegagalan berhenti</td><td class="n">+34 sampai +52</td></tr>
+    <tr><td>Separuh pod tambahan Ready</td><td class="n">+65 sampai +91</td></tr>
+    <tr><td>Pod terakhir dibuat</td><td class="n">+64 sampai +130</td></tr>
+    <tr><td>Jumlah pod puncak (47–49) Ready</td><td class="n">+122 sampai +185</td></tr>
+    <tr><td>Waktu pod dibuat sampai Ready</td><td class="n">median ±30 s (6–63 s)</td></tr>
+  </tbody></table>
+  <p class="src">Sumber: waktu pembuatan dan Ready per pod dari kube-state-metrics (dihitung pada analisis 2 November), yang lebih presisi daripada <code>ready_pods</code> dengan resolusi scrape 30 detik.</p>
+  <figure><img src="figures/03-waktu-scale-out.png"><figcaption><b>Gambar 2.9</b> Tiga run HPA CPU (oranye) dan tiga run pre-scale 60 detik (biru), run dibedakan dengan jenis garis. Kiri: pod Ready dari kube-state-metrics (resolusi 30 detik). Kanan: request gagal per detik pada run HPA.</figcaption></figure>
+  <p>Dapat dilihat bahwa HPA sebenarnya mendeteksi kenaikan beban dengan cepat. Akan tetapi, pod membutuhkan sekitar 30 detik dari dibuat sampai Ready, sedangkan kegagalan sudah dimulai lebih dulu. Selain itu, HPA menambah pod di semua service yang CPU rata-ratanya naik, padahal yang membatasi hanya currency, dan pod currency yang baru pun belum tentu menerima beban seperti yang dijelaskan pada Langkah 6.</p>
+
+  <h2>2.1 Jawaban empat pertanyaan soal</h2>
+  <p>Berdasarkan penjabaran Langkah 1 sampai dengan Langkah 8, jawaban terhadap empat pertanyaan pada soal Bagian 2 adalah sebagai berikut.</p>
+  <table><thead><tr><th style="width:24%">Pertanyaan</th><th>Jawaban</th></tr></thead><tbody>
+    <tr><td><b>Apa yang terjadi?</b></td><td>Saat burst 4×, request gagal dan p95 melonjak. Penyebabnya adalah CPU <code>currencyservice</code> yang menyentuh limit. Menambah pod hanya membantu sebagian, karena pod currency tambahan sebagian besar tidak menerima beban akibat koneksi gRPC yang menetap. Autoscaler berbasis CPU datang terlambat dan pod currency yang jenuh dimatikan oleh liveness probe.</td></tr>
+    <tr><td><b>Pada kondisi apa?</b></td><td>Beban halaman utama, burst dari 50 ke 200 RPS selama 60 detik. Pada S1 (1 pod currency), currency sudah di limit sejak 50 RPS sehingga gagal {{s1_fail}}. Pada HPA CPU gagal {{hpa_fail}}. Pada S2, S3 dan pre-scale kegagalan hilang, tetapi p95 tetap di atas 300 ms pada sebagian besar detik burst.</td></tr>
+    <tr><td><b>Metrik apa yang menunjukkan?</b></td><td>Gagal dan p95 per detik (gejala), CPU ingress dan CPU semua pod (menyingkirkan platform), CPU pod tersibuk / limit per service (lokasi), memory, jaringan dan restart per service (jenis resource), urutan waktu jenuh dibanding gagal, step load per tahap (titik kapasitas), pod bekerja / pod terlihat dan koneksi conntrack (mekanisme), serta run intervensi dan event kubelet (sebab-akibat).</td></tr>
+    <tr><td><b>Mengapa penting di cloud?</b></td><td>Dijelaskan pada sub bab 2.2.</td></tr>
+  </tbody></table>
+
+  <h2>2.2 Mengapa penting dalam konteks cloud computing</h2>
+  <ol>
+    <li><b>Elastisitas memiliki waktu tunda.</b> Cloud menjanjikan kapasitas sesuai kebutuhan, tetapi pod baru siap sekitar 30 detik dan kapasitas penuh 2 sampai dengan 3 menit setelah beban naik. Pada burst yang lebih pendek dari itu, autoscaling reaktif tidak melindungi request.</li>
+    <li><b>Kapasitas aplikasi microservice ditentukan oleh service terlemahnya.</b> Satu pod currency dengan limit 200m membatasi seluruh toko di 50 RPS, sementara host hanya memakai sebagian kecil dari 12 core.</li>
+    <li><b>Membayar pod tidak sama dengan mendapat kapasitas.</b> Di cloud biaya dihitung per pod atau per node. Pada S3, 20 pod currency dibayar tetapi hanya sekitar 10 yang bekerja, dan S3 tidak lebih baik dari S2.</li>
+    <li><b>Metrik rata-rata menyembunyikan bottleneck.</b> Kejenuhan baru terlihat dari CPU per pod terhadap limit pada satu service. Rata-rata per service maupun total cluster tidak menunjukkan apa pun yang penuh.</li>
+    <li><b>Kejenuhan bisa berubah menjadi kegagalan total.</b> Health check dengan timeout ketat mematikan pod yang sedang sibuk, sehingga kapasitas hilang tepat saat paling dibutuhkan.</li>
+  </ol>
+</section>
+
+<!-- ================= BAGIAN 3 ================= -->
+<section class="part">
+  <p class="kicker">Bagian 3</p>
+  <h1>Research problem</h1>
+  <p class="lead">Rumusan masalah yang lahir dari observasi pada Bagian 2, rancangan solusi ECA-Scaler, rancangan evaluasi serta risikonya.</p>
+
+  <h2>3.1 Observasi yang mendasari</h2>
+  <p>Dari Bagian 2 terdapat tiga observasi utama. Yang pertama yaitu autoscaler bereaksi terlambat, di mana pod tambahan pertama baru Ready +28–35 detik setelah burst sedangkan kegagalan sudah dimulai +10–21 detik. Yang kedua adalah autoscaler menambah pod di tempat yang salah, karena keputusan diambil per service dari rata-rata CPU padahal yang jenuh hanya currency. Yang ketiga yaitu autoscaler menyamakan jumlah pod dengan kapasitas, padahal hanya sekitar setengah pod currency yang menerima beban.</p>
+
+  <h2>3.2 Research problem</h2>
+  <div class="card key"><p style="margin:0">Autoscaler pada aplikasi microservice mengambil keputusan per service dari rata-rata resource dan menyamakan jumlah pod dengan kapasitas. Saat burst, degradasi yang dirasakan pengguna berasal dari satu service yang jenuh, dan pod tambahan pada service tersebut belum tentu menerima beban. Akibatnya autoscaler bereaksi terlambat, menambah pod di service yang tidak membutuhkan, dan menganggap masalah selesai padahal kapasitas efektif service bottleneck tidak bertambah.</p></div>
+
+  <h2>3.3 Research question</h2>
+  <p>Research question utama adalah bagaimana mendeteksi risiko pelanggaran SLO saat burst lebih awal, menemukan service yang menjadi bottleneck dari sinyal per pod, dan memverifikasi bahwa kapasitas yang ditambahkan benar-benar menerima beban, sehingga request gagal tetap di bawah 1% dan p95 di bawah 300 ms dengan biaya resource lebih rendah daripada pre-scale penuh. Pertanyaan tersebut dipecah menjadi tiga, yaitu sebagai berikut.</p>
+  <ol>
+    <li><b>RQ1 (deteksi).</b> Sinyal apa yang memberi peringatan paling awal sebelum SLO dilanggar, dan berapa detik lebih awal dibanding HPA CPU?</li>
+    <li><b>RQ2 (lokalisasi).</b> Apakah service bottleneck dapat ditentukan secara otomatis dari CPU pod tersibuk terhadap limit dan urutan waktu jenuh, tanpa metrik per hop?</li>
+    <li><b>RQ3 (kapasitas efektif).</b> Apakah memeriksa pod bekerja setelah scale-out, lalu menyeimbangkan ulang koneksi bila pod baru tidak menerima beban, lebih baik dibanding scale-out tanpa pemeriksaan tersebut?</li>
+  </ol>
+  <p>Research problem ini termasuk kategori autoscaling, anomaly detection, observability serta SLA/QoS management pada daftar soal, dan seluruhnya lahir dari environment yang sama dengan Bagian 1.</p>
+
+  <h2 style="page-break-before:always">3.4 Usulan kontribusi: ECA-Scaler</h2>
+  <p>Kontribusi yang diusulkan adalah ECA-Scaler (Effective-Capacity-Aware Scaler), yaitu sebuah controller yang berjalan di samping cluster dan membaca Prometheus setiap 2 detik. Tujuannya adalah menutup tiga kelemahan pada sub bab 3.1, yaitu terlambat, salah tempat serta menyamakan pod dengan kapasitas. ECA-Scaler terdiri dari lima mekanisme yang setiap mekanismenya berangkat dari temuan pada Bagian 2. Ringkasan mekanisme tersebut ditunjukkan pada Tabel 3.1.</p>
+  <p class="cap"><b>Tabel 3.1</b> Mekanisme ECA-Scaler dan dasarnya dari data</p>
+  <table class="dense"><thead><tr><th style="width:20%">Mekanisme</th><th>Isi</th><th style="width:30%">Dasar dari Bagian 2</th></tr></thead><tbody>
+    <tr><td>1 Prediksi</td><td>Kebutuhan CPU tiap service = biaya per request (dipelajari online) × laju request di ingress yang diproyeksikan 30 detik ke depan</td><td>Biaya currency linier, sekitar 0,0036 core per RPS (Langkah 3)</td></tr>
+    <tr><td>2 Lokalisasi</td><td>Bottleneck = service dengan rasio kebutuhan / kapasitas efektif tertinggi</td><td>Hanya currency yang jenuh, lalu bottleneck berpindah ke frontend (Langkah 3, 4 dan 7)</td></tr>
+    <tr><td>3 Kapasitas efektif</td><td>Kapasitas dihitung dari pod yang bekerja saja, dan pod hanya ditambah pada service bottleneck</td><td>10 dari 20 pod currency menganggur (Langkah 6)</td></tr>
+    <tr><td>4 Verifikasi</td><td>Jika pod baru tidak menerima beban, pod klien dirotasi satu per satu supaya koneksi tersebar ulang</td><td>Koneksi gRPC menetap (Langkah 6)</td></tr>
+    <tr><td>5 Jembatan</td><td>Selama kapasitas efektif kurang dari kebutuhan, laju di ingress dibatasi sebesar kapasitas yang ada supaya pod bottleneck tidak dimatikan probe</td><td>Restart oleh liveness probe (Langkah 7), pod Ready +28–35 s (Langkah 8)</td></tr>
+  </tbody></table>
+
+  <h3>3.4.1 Posisi terhadap penelitian lain</h3>
+  <p>Terdapat dua penelitian yang memakai Online Boutique dan berkaitan langsung dengan temuan pada laporan ini. Yang pertama yaitu TopFull (Park et al., 2024), sebuah overload control di pintu masuk yang membatasi laju request per API menggunakan controller reinforcement learning berdasarkan jalur eksekusi, lalu dipasangkan dengan autoscaler Kubernetes. Pada Online Boutique, TopFull melayani hingga 3,91 kali goodput dibanding autoscaler saja. Akan tetapi, TopFull membutuhkan Istio untuk tracing, dan sidecar Istio membagi request gRPC per request sehingga masalah koneksi yang menetap seperti pada Langkah 6 tidak akan terlihat. Selain itu, controller-nya perlu dilatih sekitar 6 jam di simulator dan 12 jam di cluster nyata.</p>
+  <p>Yang kedua adalah Abdelsadiq et al. (2026) yang menguji Online Boutique di Docker tanpa orkestrasi dan menemukan <code>currencyservice</code> sebagai service dengan CPU tertinggi (63%) serta titik jenuh 115,5 request per detik. Rekomendasinya adalah HPA khusus currency pada CPU 50%, tetapi rekomendasi tersebut tidak diuji. Data pada Langkah 6 menunjukkan bahwa di Kubernetes tanpa service mesh, menambah pod currency saja tidak cukup karena sekitar setengah pod tersebut menganggur. Perbandingan kemampuan dari keempat pendekatan ditunjukkan pada Tabel 3.2.</p>
+  <p class="cap"><b>Tabel 3.2</b> Perbandingan kemampuan. Kolom ECA-Scaler merupakan target desain karena masih berupa rancangan</p>
+  <table class="dense"><thead><tr><th style="width:22%">Kemampuan</th><th style="width:15%">HPA CPU</th><th style="width:17%">Abdelsadiq (HPA currency)</th><th style="width:21%">TopFull + HPA</th><th>ECA-Scaler</th></tr></thead><tbody>
+    <tr><td>Sinyal keputusan</td><td>Rata-rata CPU per service</td><td>CPU currency</td><td>Goodput, latency per API, CPU per service</td><td>Laju RPS ingress, biaya per request, CPU per pod</td></tr>
+    <tr><td>Menemukan service bottleneck</td><td><span class="chip no">Tidak</span></td><td><span class="chip part">Manual</span></td><td><span class="chip yes">Ya, dengan tracing</span></td><td><span class="chip yes">Ya, tanpa tracing</span></td></tr>
+    <tr><td>Bertindak sebelum SLO dilanggar</td><td><span class="chip no">Tidak</span></td><td><span class="chip no">Tidak</span></td><td><span class="chip no">Reaktif</span></td><td><span class="chip yes">Prediksi ±30 s</span></td></tr>
+    <tr><td>Sadar pod yang menganggur</td><td><span class="chip no">Tidak</span></td><td><span class="chip no">Tidak</span></td><td><span class="chip part">Tersembunyi oleh Istio</span></td><td><span class="chip yes">Ya, dengan penyeimbangan ulang</span></td></tr>
+    <tr><td>Mencegah kolaps oleh probe</td><td><span class="chip no">Tidak</span></td><td><span class="chip no">Tidak</span></td><td><span class="chip part">Lewat rate limit</span></td><td><span class="chip yes">Jembatan berbasis model</span></td></tr>
+    <tr><td>Butuh service mesh / tracing</td><td><span class="chip yes">Tidak</span></td><td><span class="chip yes">Tidak</span></td><td><span class="chip no">Ya (Istio)</span></td><td><span class="chip yes">Tidak</span></td></tr>
+    <tr><td>Butuh training</td><td><span class="chip yes">Tidak</span></td><td><span class="chip yes">Tidak</span></td><td><span class="chip no">RL, ±18 jam</span></td><td><span class="chip yes">Tidak, model linier online</span></td></tr>
+    <tr><td>Membuang request</td><td>Tidak (gagal karena timeout)</td><td>Tidak</td><td>Ya, selama overload</td><td>Hanya selama jembatan aktif</td></tr>
+  </tbody></table>
+  <p>Perlu diketahui bahwa TopFull tidak dijalankan ulang pada eksperimen ini. Oleh karena itu, klaim yang akan diuji hanya bahwa ECA-Scaler lebih baik dari HPA CPU, pre-scale penuh serta rekomendasi Abdelsadiq et al. pada burst yang sama tanpa service mesh. Perbandingan dengan TopFull hanya pada tingkat kemampuan dan prasyarat.</p>
+
+  <h3>3.4.2 Alur kendali</h3>
+  <p>Kelima mekanisme dijalankan berurutan dalam satu putaran kendali setiap 2 detik. Masukannya adalah laju request di ingress, CPU setiap pod serta daftar pod yang Ready. Sedangkan keluarannya adalah jumlah replica service bottleneck, rotasi pod klien dan batas laju di ingress. Alur tersebut digambarkan sebagai berikut.</p>
+  <div class="flow flow5">
+    <div><b>1 Prediksi</b>kebutuhan Dₛ</div>
+    <div><b>2 Lokalisasi</b>service b</div>
+    <div class="dark"><b>3 Kapasitas</b>replica target</div>
+    <div><b>4 Verifikasi</b>pod bekerja?</div>
+    <div class="amber"><b>5 Jembatan</b>batas laju R</div>
+  </div>
+
+  <h3>3.4.3 Lima mekanisme</h3>
+  <p><b>Mekanisme 1, prediksi kebutuhan per service.</b> Biaya CPU per request setiap service dipelajari secara online menggunakan rata-rata bergerak eksponensial (EWMA), dan hanya diperbarui ketika service tersebut tidak jenuh supaya biaya tidak terbaca terlalu rendah. Laju request kemudian diproyeksikan sejauh H detik ke depan, yaitu kira-kira waktu yang dibutuhkan pod baru sampai Ready.</p>
+  <div class="formula">ĉₛ ← EWMA( Σₚ cpuₛ,ₚ / λ )   hanya saat service tidak jenuh<br>λ̂ = λ + H · max(0, dλ/dt)      H ≈ 30 s<br>Dₛ = ĉₛ · λ̂</div>
+  <p>Dasar dari mekanisme ini adalah biaya <code>currencyservice</code> yang linier, yaitu 0,0037 core per RPS pada 50 RPS dan 0,0036 core per RPS pada 200 RPS. Dengan begitu, model linier sederhana sudah cukup dan tidak dibutuhkan training seperti pada TopFull.</p>
+  <p><b>Mekanisme 2, lokalisasi bottleneck.</b> Untuk setiap service dihitung tekanan, yaitu kebutuhan dibagi kapasitas efektif. Service dengan tekanan tertinggi dianggap sebagai bottleneck, dan controller hanya bertindak jika tekanannya melewati ambang θ.</p>
+  <div class="formula">Pₛ = Dₛ / Eₛ   →   b = argmaxₛ Pₛ,   bertindak jika P_b &gt; θ (0,85)</div>
+  <p>Lokalisasi dihitung ulang setiap putaran. Hal ini dikarenakan pada Langkah 7 bottleneck terbukti berpindah dari currency ke <code>frontend</code> ketika kapasitas currency ditambah.</p>
+  <p><b>Mekanisme 3, kapasitas efektif dan jumlah pod.</b> Kapasitas service dihitung hanya dari pod yang bekerja, bukan dari jumlah replica. Jumlah pod yang ditambahkan adalah selisih antara pod yang dibutuhkan dan pod yang bekerja, dan hanya untuk service bottleneck.</p>
+  <div class="formula">Activeₛ = { p : cpuₛ,ₚ &gt; 0,1 · Lₛ }      Eₛ = |Activeₛ| · Lₛ · u*<br>replica_b ← replica_b + ⌈D_b / (L_b · u*)⌉ − |Active_b|      u* = 0,7</div>
+  <p>Contoh saja, pada 200 RPS kebutuhan currency adalah 0,0036 × 200 ≈ 0,72 core. Dengan limit 0,2 core dan target utilisasi 0,7, satu pod efektif menyediakan 0,14 core, sehingga dibutuhkan 6 pod currency yang bekerja. Angka tersebut jauh lebih kecil dibanding pre-scale ke 67 pod di semua service.</p>
+  <p><b>Mekanisme 4, verifikasi dan penyeimbangan ulang.</b> Sepuluh detik setelah pod baru Ready, controller memeriksa apakah pod tersebut sudah menerima beban. Jika rasio pod bekerja terhadap pod Ready masih di bawah 0,8, maka pod klien tertua dirotasi satu per satu dengan jeda 10 detik.</p>
+  <div class="formula">10 s setelah pod Ready: jika |Active| / |Ready| &lt; 0,8 → hapus satu pod klien tertua, tunggu 10 s, ulangi</div>
+  <p>Pod klien yang dibuat ulang akan membuka koneksi baru yang dipilih oleh kube-proxy di antara semua pod currency yang ada, sehingga pod baru mulai mendapat koneksi. Tentunya rotasi ini bisa menggagalkan request yang sedang berjalan pada pod yang dihapus. Oleh karena itu, rotasi dibatasi satu pod per 10 detik dan dampaknya diukur melalui ablasi.</p>
+  <p><b>Mekanisme 5, jembatan anti-kolaps.</b> Selama kapasitas efektif bottleneck masih kurang dari kebutuhan, laju di ingress dibatasi sebesar kapasitas yang ada. Batas tersebut dilepas ketika kapasitas sudah mencukupi.</p>
+  <div class="formula">selama E_b &lt; D_b:   R = 0,95 · E_b / ĉ_b      lepas saat E_b ≥ D_b</div>
+  <p>Dasar dari mekanisme ini adalah Langkah 7, di mana pod currency yang berada di limit dimatikan oleh liveness probe sehingga kapasitas hilang total. Membatasi sebagian request tentunya lebih baik daripada kehilangan seluruh kapasitas service bottleneck selama pod baru belum siap.</p>
+
+  <h3>3.4.4 Algoritma dan parameter</h3>
+  <p>Satu putaran kendali ECA-Scaler ditulis dalam pseudocode berikut. Putaran ini dijalankan setiap Δ = 2 detik.</p>
+<pre class="formula code">λ, dλ ← rps_ingress(window=10s)
+for s in services:
+    cpu[s][p] ← cpu_per_pod(s, window=10s)
+    if max_p cpu[s][p] / L[s] &lt; 0.85:              # belajar hanya saat tidak jenuh
+        ĉ[s] ← (1−α)·ĉ[s] + α·Σ_p cpu[s][p] / λ
+    active[s] ← { p : cpu[s][p] &gt; 0.1·L[s] }
+    E[s] ← |active[s]| · L[s] · u*
+    D[s] ← ĉ[s] · (λ + H·max(0, dλ))
+
+b ← argmax_s D[s] / E[s]
+if D[b] / E[b] &gt; θ and cooldown_ok(b):
+    need ← ceil(D[b] / (L[b]·u*))
+    scale(b, replicas(b) + need − |active[b]|)    # hanya service bottleneck
+
+for p in new_ready_pods(b) older than 10s:
+    if |active[b]| / |ready[b]| &lt; 0.8 and rotate_ok():
+        restart(oldest_client_pod(b))             # satu per 10 s
+
+if E[b] &lt; D[b]:  set_ingress_limit(0.95 · E[b] / ĉ[b])   # jembatan
+else:            clear_ingress_limit()</pre>
+  <p>Nilai awal parameter diambil dari data pada Bagian 2 dan akan disetel ulang setelah uji coba. Detail parameter tersebut ditunjukkan pada Tabel 3.3.</p>
+  <p class="cap"><b>Tabel 3.3</b> Parameter awal ECA-Scaler</p>
+  <table class="dense"><thead><tr><th style="width:14%">Simbol</th><th style="width:16%">Nilai</th><th>Asal</th></tr></thead><tbody>
+    <tr><td><code>Δ</code></td><td>2 s</td><td>Siklus kendali</td></tr>
+    <tr><td><code>H</code></td><td>30 s</td><td>Median waktu pod dibuat sampai Ready (Tabel 2.17)</td></tr>
+    <tr><td><code>u*</code></td><td>0,7</td><td>p95 mulai naik ketika CPU pod tersibuk mencapai 0,9–1,0 (Langkah 5)</td></tr>
+    <tr><td><code>θ</code></td><td>0,85</td><td>Ambang tekanan, sama dengan definisi pod jenuh</td></tr>
+    <tr><td><code>α</code></td><td>0,2</td><td>Kecepatan belajar biaya per request</td></tr>
+    <tr><td>pod bekerja</td><td>&gt; 0,1 · L</td><td>Pod tanpa koneksi memakai 0,002 · L (Tabel 2.14)</td></tr>
+    <tr><td>rotasi</td><td>1 pod / 10 s</td><td>Membatasi gangguan dari pod klien yang dihapus</td></tr>
+  </tbody></table>
+
+  <h3>3.4.5 Implementasi</h3>
+  <p>ECA-Scaler akan diimplementasikan sebagai satu proses Python yang membaca Prometheus HTTP API dan memanggil Kubernetes API. Untuk sinyal digunakan <code>nginx_ingress_controller_requests</code> dan <code>container_cpu_usage_seconds_total</code> per pod dengan window pendek. Untuk aksi scale dilakukan patch <code>replicas</code> pada deployment bottleneck, sedangkan HPA dimatikan selama ECA-Scaler aktif. Rotasi dilakukan dengan menghapus pod <code>frontend</code> tertua sehingga Deployment membuat penggantinya. Jembatan memakai anotasi rate limit ingress-nginx. Dan yang terakhir, setiap putaran ditulis ke CSV di folder run supaya waktu deteksi dan aksi bisa dianalisis bersama metrik lainnya.</p>
+
+  <h2>3.5 Rancangan evaluasi</h2>
+  <p>Evaluasi memakai burst dan prosedur yang sama dengan Bagian 1, sehingga hasilnya dapat dibandingkan langsung dan digrafikkan berdampingan dengan 35 run yang sudah ada. Sel percobaan yang direncanakan ditunjukkan pada Tabel 3.4.</p>
+  <p class="cap"><b>Tabel 3.4</b> Sel percobaan evaluasi (burst 4× dari 50 RPS, mulai dari S1, urutan acak)</p>
+  <table class="dense"><thead><tr><th>Sel</th><th>Isi</th><th>Menjawab</th><th class="n">Run</th><th>Status</th></tr></thead><tbody>
+    <tr><td>HPA CPU</td><td>Autoscaler standar, semua service</td><td>Pembanding</td><td class="n">3</td><td><span class="chip yes">Ada</span></td></tr>
+    <tr><td>Pre-scale 67 pod</td><td>Kapasitas penuh 60 detik sebelum burst</td><td>Pembanding biaya</td><td class="n">3</td><td><span class="chip yes">Ada</span></td></tr>
+    <tr><td>HPA currency saja</td><td>Rekomendasi Abdelsadiq et al. (CPU 50%)</td><td>Pembanding paper</td><td class="n">3</td><td><span class="chip part">Baru</span></td></tr>
+    <tr><td><b>ECA-Scaler penuh</b></td><td>Mekanisme 1–5</td><td>RQ1–RQ3</td><td class="n">3</td><td><span class="chip part">Baru</span></td></tr>
+    <tr><td>ECA tanpa verifikasi</td><td>Tanpa mekanisme 4 (ablasi)</td><td>RQ3</td><td class="n">3</td><td><span class="chip part">Baru</span></td></tr>
+    <tr><td>ECA tanpa jembatan</td><td>Tanpa mekanisme 5 (ablasi)</td><td>Kolaps</td><td class="n">3</td><td><span class="chip part">Baru</span></td></tr>
+    <tr><td>Analisis offline</td><td>Waktu peringatan tiap sinyal dan ketepatan lokalisasi pada 35 run</td><td>RQ1, RQ2</td><td class="n">0</td><td><span class="chip part">Baru</span></td></tr>
+  </tbody></table>
+  <p>Total terdapat 12 run baru atau sekitar 3 jam. Ukuran yang dicatat untuk setiap run meliputi request gagal saat burst maupun total, p95 median saat burst, waktu sampai p95 &lt; 300 ms stabil, waktu dari burst mulai sampai aksi pertama, service yang dipilih sebagai bottleneck, pod bekerja terhadap pod Ready, restart pod bottleneck, request yang dibatasi oleh jembatan serta biaya dalam core-detik yang di-request.</p>
+  <p>Kriteria berhasil ditetapkan sebelum run, antara lain adalah sebagai berikut.</p>
+  <ol>
+    <li>Gagal &lt; 1% dan p95 &lt; 300 ms saat burst.</li>
+    <li>Aksi pertama terjadi sebelum kegagalan mulai pada baseline (+9 detik).</li>
+    <li>Core-detik lebih rendah dari pre-scale 67 pod.</li>
+    <li>Versi lengkap lebih baik dari kedua ablasi, sehingga setiap mekanisme terbukti berguna.</li>
+  </ol>
+
+  <h2 style="page-break-before:always">3.6 Risiko dan rencana kerja</h2>
+  <p>Terdapat beberapa hal yang bisa membuat rancangan ini tidak berjalan sebagaimana mestinya. Risiko tersebut beserta penanganannya ditunjukkan pada Tabel 3.5.</p>
+  <p class="cap"><b>Tabel 3.5</b> Risiko rancangan dan penanganannya</p>
+  <table class="dense"><thead><tr><th style="width:22%">Risiko</th><th>Dampak</th><th style="width:36%">Penanganan</th></tr></thead><tbody>
+    <tr><td>Resolusi metrik</td><td>Scrape 30 detik dan <code>rate[1m]</code> terlalu lambat untuk keputusan setiap 2 detik</td><td>Interval scrape untuk cAdvisor dan ingress diperpendek, controller memakai window 10 detik</td></tr>
+    <tr><td>Rotasi saat burst</td><td>Pod <code>frontend</code> yang dihapus bisa menggagalkan request yang sedang berjalan</td><td>Satu pod per 10 detik, dampaknya diukur lewat ablasi tanpa verifikasi</td></tr>
+    <tr><td>Rate limit ingress per IP</td><td>Anotasi ingress-nginx membatasi per IP klien. Di lab, generator memakai satu IP sehingga efeknya global</td><td>Ditulis sebagai batasan, di produksi diganti rate limiter global</td></tr>
+    <tr><td>Biaya per request berubah</td><td>Workload hanya halaman utama, sedangkan alur checkout memiliki biaya berbeda</td><td>Model dipelajari online per service, ditambah uji dengan campuran checkout</td></tr>
+    <tr><td>Osilasi</td><td>Scale naik dan turun berulang kali</td><td>Cooldown per service, scale-down hanya setelah 120 detik di bawah θ</td></tr>
+  </tbody></table>
+  <p>Pengerjaan dilakukan dalam empat tahap. Pada tahap pertama, akan dilakukan analisis offline untuk menghitung waktu peringatan tiap sinyal dan ketepatan lokalisasi dari 35 run yang ada tanpa run baru. Tahap selanjutnya adalah menulis controller dengan mode lengkap dan dua mode ablasi, lalu menambahkan fase 5 ke <code>run_plan.py</code>. Setelah itu dilakukan uji coba singkat satu run per mode untuk menyetel parameter, yang hasilnya tidak dipakai. Tahap terakhir adalah menjalankan 12 run fase 5 dan menyajikan hasilnya berdampingan dengan baseline.</p>
+</section>
+
+<!-- ================= BAGIAN 4 ================= -->
+<section class="part">
+  <p class="kicker">Bagian 4</p>
+  <h1>Alur presentasi dan batasan</h1>
+  <p class="lead">Pemetaan laporan ke 12 slide presentasi, batasan eksperimen, daftar run serta eksplorasi awal.</p>
+
+  <h2>4.1 Rencana slide</h2>
+  <p>Presentasi disusun mengikuti alur Experiment, Measurement, Observation, Problem, Research Question, Proposed Contribution serta Evaluation. Pemetaan setiap slide ke isi laporan ditunjukkan pada tabel berikut.</p>
+  <table class="dense"><thead><tr><th style="width:5%">#</th><th style="width:25%">Slide</th><th>Isi</th></tr></thead><tbody>
+    <tr><td>1</td><td>Research context</td><td>Flash sale: beban naik 4× dalam sekejap, kapasitas harus siap dalam hitungan detik</td></tr>
+    <tr><td>2</td><td>Experimental environment</td><td>Tabel 1.1 dan 1.2</td></tr>
+    <tr><td>3</td><td>Application architecture</td><td>Gambar 1.1 dan Tabel 1.3</td></tr>
+    <tr><td>4</td><td>Experimental setup</td><td>Tabel 1.4 dan 1.7, SLO, urutan acak, 35 run</td></tr>
+    <tr><td>5</td><td>Workload scenario</td><td>Tabel 1.5</td></tr>
+    <tr><td>6</td><td>Metrics dan data collection</td><td>Tabel 1.6 dan ukuran turunan</td></tr>
+    <tr><td>7</td><td>Experimental results</td><td>Tabel 2.1, Gambar 2.1</td></tr>
+    <tr><td>8</td><td>Observed phenomenon</td><td>Gambar 1.1, alur 8 langkah, Gambar 2.2, 2.6 dan 2.8</td></tr>
+    <tr><td>9</td><td>Research problem dan question</td><td>Sub bab 3.2 dan 3.3</td></tr>
+    <tr><td>10</td><td>Proposed contribution</td><td>Sub bab 3.4, Tabel 3.1 dan 3.2</td></tr>
+    <tr><td>11</td><td>Evaluation design</td><td>Sub bab 3.5, Tabel 3.4</td></tr>
+    <tr><td>12</td><td>Expected contribution</td><td>SLO terpenuhi saat burst dengan biaya lebih rendah dari pre-scale, tanpa service mesh</td></tr>
+  </tbody></table>
+
+  <h2>4.2 Batasan</h2>
+  <p>Pada eksperimen ini tentunya terdapat beberapa batasan yang perlu diperhatikan ketika membaca hasilnya, antara lain adalah sebagai berikut.</p>
+  <ol>
+    <li><b>Hanya halaman utama.</b> Generator hanya meminta <code>GET /</code> tanpa cookie, sehingga alur checkout, payment, shipping serta email tidak teruji, dan service tersebut tidak dapat dinyatakan bebas masalah.</li>
+    <li><b>Resolusi metrik Prometheus.</b> Interval scrape 30 detik dan rate 1 menit membuat waktu kejadian dari Prometheus bisa bergeser beberapa detik. Waktu kegagalan diambil dari generator yang tercatat per detik.</li>
+    <li><b>Throttling CPU tidak terukur.</b> Query <code>cpu_throttled</code> tidak mengembalikan data, sehingga kejenuhan dibaca dari CPU terhadap limit.</li>
+    <li><b>Tidak ada metrik per hop.</b> Linkerd tidak dipasang karena akan mengubah cara gRPC dibagi ke pod. Hubungan frontend dan currency dibuktikan melalui intervensi, bukan latency per hop.</li>
+    <li><b>Satu host.</b> Generator dan cluster berbagi host yang sama. Host tidak jenuh selama run (2 sampai dengan 5 core sibuk dari 12), tetapi waktu scale-out di cloud yang perlu menyiapkan node baru akan lebih lama.</li>
+    <li><b>Jumlah ulangan.</b> Setiap sel diulang 3 kali (kontrol 1 kali, S3 fase 4 2 kali), sehingga selisih kecil antar kelompok tidak boleh dibaca sebagai peringkat.</li>
+    <li><b>Jarak waktu.</b> Fase 4 dijalankan sebulan setelah fase 0–3 dan cluster perlu dipulihkan karena kube-proxy gagal berjalan setelah host dinyalakan ulang. Run kontrol menunjukkan hasil yang setara dengan baseline.</li>
+  </ol>
+
+  <h2 style="page-break-before:always">Lampiran A. Daftar run</h2>
+  <p>Berikut merupakan daftar seluruh 35 run beserta folder hasilnya di <code>kubernetes/research/cloud-dynamics-experiments/results/</code>.</p>
+  {{T_RUNS}}
+
+  <h2 style="page-break-before:always">Lampiran B. Eksplorasi awal (26–29 Oktober)</h2>
+  <p>Sebelum 35 run terencana, dilakukan 9 run burst flash sale tanpa rencana untuk mencari fenomena. Pada run tersebut, replica diubah secara manual antar run, run dijalankan berurutan tanpa pemanasan yang sama, dan setiap konfigurasi hanya dijalankan satu kali. Oleh karena itu, run ini tidak dipakai sebagai hasil, melainkan sebagai dasar penyusunan rencana pada sub bab 1.7. Profil bebannya adalah 10 RPS selama 120 detik, lalu 400 RPS selama 60 detik, turun linier ke 10 RPS sampai detik 540. Hasilnya ditunjukkan pada Tabel B.1.</p>
+  <p class="cap"><b>Tabel B.1</b> Run eksplorasi awal</p>
+  <table class="dense"><thead><tr><th>Run</th><th class="n">Pod</th><th class="n">Frontend</th><th class="n">Gagal saat burst</th><th class="n">p95 median burst (ms)</th><th class="n">Beban saat p95 pulih (RPS)</th><th class="n">Umur frontend (menit)</th></tr></thead><tbody>
+    <tr><td>R1 · 26/10</td><td class="n">11</td><td class="n">1</td><td class="n">99%</td><td class="n">24</td><td class="n">76</td><td class="n">47</td></tr>
+    <tr><td>R2 · 29/10 12:38</td><td class="n">15</td><td class="n">5</td><td class="n">100%</td><td class="n">5.025</td><td class="n">116</td><td class="n">18</td></tr>
+    <tr><td>R3 · 29/10 13:27</td><td class="n">23</td><td class="n">3</td><td class="n">98%</td><td class="n">5.032</td><td class="n">177</td><td class="n">67</td></tr>
+    <tr><td>R4 · 29/10 13:56</td><td class="n">36</td><td class="n">8</td><td class="n">44%</td><td class="n">5.029</td><td class="n">180</td><td class="n">6</td></tr>
+    <tr><td>R5 · 29/10 14:20</td><td class="n">67</td><td class="n">16</td><td class="n">0%</td><td class="n">489</td><td class="n">207</td><td class="n">17</td></tr>
+    <tr><td>R6 · 29/10 14:36</td><td class="n">98</td><td class="n">24</td><td class="n">0%</td><td class="n">1.005</td><td class="n">77</td><td class="n">21</td></tr>
+    <tr><td>R7 · 29/10 14:48</td><td class="n">67</td><td class="n">16</td><td class="n">0%</td><td class="n">357</td><td class="n">187</td><td class="n">45</td></tr>
+    <tr><td>R8 · 29/10 14:59</td><td class="n">36</td><td class="n">8</td><td class="n">0%</td><td class="n">593</td><td class="n">163</td><td class="n">57</td></tr>
+    <tr><td>R9 · 29/10 23:12 *</td><td class="n">36</td><td class="n">8</td><td class="n">28%</td><td class="n">5.028</td><td class="n">264</td><td class="n">549</td></tr>
+  </tbody></table>
+  <p class="src">* R9 memakai profil 100 → 600 RPS sehingga tidak dibandingkan langsung. p95 R1 rendah karena 99% request gagal cepat, bukan karena sehat. Pada 10 RPS, p95 berada di kisaran 30–37 ms.</p>
+  <p>Dari run tersebut didapatkan tiga temuan awal. Yang pertama yaitu pod yang lebih banyak menghilangkan request gagal tetapi tidak menurunkan latency. Pada run tanpa gagal, p95 saat burst masih 357 sampai dengan 1.005 ms, dan 98 pod tidak lebih baik dari 67 pod. Temuan ini kemudian dijelaskan oleh Langkah 6, yaitu pod currency tambahan sebagian besar tidak menerima beban. Yang kedua adalah latency pulih jauh setelah beban turun, yaitu 178 sampai dengan 299 detik setelah puncak berakhir ketika beban sudah turun ke 76 sampai dengan 264 RPS. Yang ketiga yaitu konfigurasi yang sama bisa memberi hasil berbeda, di mana R4 dan R8 sama-sama 36 pod tetapi gagal 44% dan 0%. Perbedaan yang terlihat adalah umur pod. Akan tetapi, hipotesis pod dingin ini tidak terbukti pada fase 2, karena S2 dengan pod yang baru di-scale justru lebih baik dari S2 yang sudah dipanaskan (Tabel 2.1). Ketiga temuan tersebut yang mendorong penyusunan rencana run dengan replikasi, urutan acak serta prosedur reset yang sama.</p>
+</section>

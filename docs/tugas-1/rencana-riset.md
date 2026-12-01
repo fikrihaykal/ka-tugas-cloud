@@ -1,6 +1,6 @@
 # Rencana riset — autoscaling yang sadar bottleneck saat burst
 
-Dokumen kerja untuk Tugas 1 (Online Boutique). Menggabungkan tujuan, fenomena yang sudah ditemukan, dan rencana percobaan yang terukur. Cara menjalankan alat ada di [panduan.md](panduan.md). Penjelasan fenomena beserta grafik ada di [analisis/](analisis/): laporan 03 (laporan utama), 04 (bottleneck per service), dan 05 (verifikasi).
+Dokumen kerja untuk Tugas 1 (Online Boutique). Menggabungkan tujuan, fenomena yang sudah ditemukan, dan rencana percobaan yang terukur. Cara menjalankan alat ada di [panduan.md](panduan.md). Penjelasan fenomena, tabel metrik dan rancangan solusi ada di [analisis/07-laporan-tugas-1-lengkap.pdf](analisis/07-laporan-tugas-1-lengkap.pdf).
 
 ---
 
@@ -56,7 +56,7 @@ R4 dan R8 memakai replica identik (frontend 8, currency 10, productcatalog 5, ca
 
 ### Temuan dari 29 run terencana dan fase 4 (2 November dan 1 Desember)
 
-Detail di laporan 03, 04, dan 05.
+Detail di laporan 07, Bagian 2.
 
 - **Autoscaler terlambat.** HPA CPU memberi pod tambahan pertama +28–35 detik setelah burst, kegagalan sudah mulai +10–21 detik; 34–42% request gagal.
 - **Bottleneck di satu service.** Hanya `currencyservice` yang CPU-nya menyentuh limit (20 dari 21 run burst). Fase 4: menaikkan limit CPU service itu saja menghapus kegagalan S1 (89–91% → 0%).
@@ -73,7 +73,7 @@ Detail di laporan 03, 04, dan 05.
 - **RQ2 (lokalisasi).** Apakah service bottleneck dapat ditentukan otomatis dari CPU pod tersibuk terhadap limit dan urutan waktu jenuh?
 - **RQ3 (verifikasi kapasitas efektif).** Apakah memeriksa pod aktif terhadap total pod setelah scale-out, lalu menyeimbangkan ulang bila pod baru tidak menerima beban, lebih baik daripada scale-out tanpa pemeriksaan itu?
 
-Kontribusi yang diusulkan: controller dengan lima langkah, yaitu deteksi, lokalisasi, estimasi kapasitas dari model beban → CPU (currency ≈ 0,0035–0,0037 core per RPS), aksi hanya pada service bottleneck, dan verifikasi kapasitas efektif. Rincian di laporan 03, Bagian 3.4.
+Kontribusi yang diusulkan: controller dengan lima langkah, yaitu deteksi, lokalisasi, estimasi kapasitas dari model beban → CPU (currency ≈ 0,0035–0,0037 core per RPS), aksi hanya pada service bottleneck, dan verifikasi kapasitas efektif. Rincian di laporan 07, Bagian 3.4.
 
 ---
 
@@ -109,7 +109,7 @@ Memakai konfigurasi yang sudah pernah dijalankan, supaya terbukti bisa di-deploy
 | 1. Kapasitas | Step load naik lalu turun (10, 25, 50, 100, 150, 200 RPS, 60–90 detik per tahap) pada S1, S2, S3, masing-masing 2 kali. | 6 | Titik lutut C per setting, apakah kapasitas naik linear terhadap pod, dan histeresis naik vs turun |
 | 2. Burst statik | Tanpa autoscaler. Setting {S1, S2, S3} × burst {3×, 4×} dari L0, masing-masing 3 kali. L0 adalah RPS tertinggi di mana S1 masih memenuhi SLO (dari Fase 1). Tambah pembanding dingin vs hangat di S2 pada 4×, 3 kali per kondisi. | 18 + 6 | Pengaruh pod dan burst, bukti ada atau tidaknya efek pod dingin |
 | 3. Autoscale | Pada burst 4×: HPA CPU, HPA RPS atau in-flight, pre-scale terjadwal, pre-scale plus warm-up, masing-masing 3 kali. | 12 | Lead time per strategi |
-| 4. Verifikasi (selesai) | Kontrol S1 (1 run), S1 dengan limit CPU currency 1000m (3 run), S3 dengan snapshot conntrack (2 run). | 6 | Bukti penyebab, mekanisme koneksi, dan penyebab restart (laporan 05) |
+| 4. Verifikasi (selesai) | Kontrol S1 (1 run), S1 dengan limit CPU currency 1000m (3 run), S3 dengan snapshot conntrack (2 run). | 6 | Bukti penyebab, mekanisme koneksi, dan penyebab restart (laporan 07, Langkah 6 dan 7) |
 | 5. Controller | Controller penuh dan ablasi tanpa langkah verifikasi, masing-masing 3 kali, pada burst 4× dari S1. Pembanding: HPA CPU dan pre-scale dari fase 3. Ditambah analisis offline waktu peringatan tiap sinyal dari 35 run yang ada. | 6 | Jawaban RQ1–RQ3 |
 
 Rencana awal fase 0–3 sekitar 42 run; yang dijalankan 29 run (KEDA tidak terpasang). Fase 4 menambah 6 run. Satu run efektif sekitar 13–15 menit.
