@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Verifikasi bottleneck currencyservice</title>
+<style>
+  body { font-family: "Ubuntu Sans", "Ubuntu", "DejaVu Sans", sans-serif; font-size: 10pt; line-height: 1.5; color: #0b0b0b; }
+  .kicker { font-size: 8.5pt; letter-spacing: 0.08em; text-transform: uppercase; color: #2a78d6; font-weight: bold; margin: 0 0 4px; }
+  h1 { font-size: 20pt; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 12.5pt; margin: 20px 0 5px; padding-top: 4px; border-top: 2px solid #0b0b0b; }
+  h3 { font-size: 10pt; margin: 12px 0 3px; }
+  p { margin: 0 0 7px; }
+  .sub { color: #52514e; font-size: 9.5pt; margin-bottom: 12px; }
+  .key { background: #eef4fc; border-left: 4px solid #2a78d6; padding: 8px 12px; margin: 8px 0 12px; }
+  .key p { margin: 0 0 4px; }
+  .warn { background: #fdf1ec; border-left: 4px solid #eb6834; padding: 8px 12px; margin: 8px 0 12px; }
+  .warn p { margin: 0 0 4px; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 4px; font-size: 8.8pt; page-break-inside: avoid; }
+  th { text-align: left; background: #f3f2ef; border-bottom: 2px solid #0b0b0b; padding: 4px 6px; vertical-align: bottom; }
+  td { border-bottom: 1px solid #e6e5e1; padding: 4px 6px; vertical-align: top; }
+  td.n, th.n { text-align: right; }
+  img.fig { width: 100%; margin: 4px 0 2px; }
+  .cap { font-size: 8.5pt; color: #52514e; margin: 0 0 12px; }
+  code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.6pt; background: #f3f2ef; padding: 0 2px; }
+  ul, ol { margin: 0 0 8px; padding-left: 18px; }
+  li { margin-bottom: 3px; }
+  .nb { page-break-inside: avoid; }
+  .pb { page-break-before: always; }
+</style>
+</head>
+<body>
+<p class="kicker">Tugas 1 — Cloud Experimental Environment</p>
+<h1>Verifikasi: currencyservice penyebab kegagalan, koneksi gRPC penyebab beban timpang</h1>
+<p class="sub">Lanjutan dari laporan 04. Enam run baru (fase 4) untuk menguji tiga dugaan yang belum terbukti, dibandingkan dengan baseline fase 2 pada burst yang sama. 1 Desember 2026.</p>
+
+<div class="key">
+<p><b>Ringkasan.</b></p>
+<ul>
+<li><b>Environment masih sama.</b> Run kontrol S1 gagal 89,1% saat burst, sama dengan baseline 2 November (89,3–91,2%). Baseline lama sah dipakai sebagai pembanding.</li>
+<li><b>Kejenuhan <code>currencyservice</code> adalah penyebab, bukan sekadar korelasi.</b> Hanya limit CPU <code>currencyservice</code> yang diubah (200m → 1000m), semua service lain dan jumlah pod tetap (S1, 15 pod). Request gagal saat burst turun dari 89–91% menjadi 0% pada 3 dari 3 run, p95 median dari 5044 ms menjadi 89–93 ms, dan restart dari 3–4 menjadi 0.</li>
+<li><b>Beban timpang disebabkan pembagian per koneksi.</b> Pada S3, tiap pod <code>frontend</code> memegang tepat satu koneksi ke <code>currencyservice</code>, tetap sama di 24 dari 24 snapshot. Hanya 10 dari 20 pod yang mendapat koneksi. Pod tanpa koneksi memakai 0,002 dari limit CPU; CPU pod naik sebanding jumlah <code>frontend</code> yang terhubung (korelasi 0,96).</li>
+<li><b>Restart disebabkan liveness probe.</b> Event kubelet: <i>Liveness probe failed: timeout: health rpc did not complete within 1s</i>, diikuti <i>Container server failed liveness probe, will be restarted</i>. Tidak ada event ini pada run dengan limit 1000m.</li>
+</ul>
+</div>
+
+<h2>1. Rancangan</h2>
+<p>Burst yang sama dengan fase 2: 50 → 200 RPS selama 60 detik, burst mulai detik 120. Prosedur sama: scale ke setting, tunggu semua pod Ready, pemanasan 120 detik pada 25 RPS. Kontrol dijalankan pertama, sisanya diacak. Kode: <code>plan/run_plan.py --phases 4</code>, analisis: <code>analysis/verification.py</code>.</p>
+<table>
+<tr><th style="width:22%">Sel</th><th>Yang diubah dari baseline</th><th class="n">Run</th><th style="width:26%">Menguji</th></tr>
+<tr><td>S1 kontrol</td><td>Tidak ada</td><td class="n">1</td><td>Apakah environment masih sama dengan fase 2</td></tr>
+<tr><td>S1 + limit 1000m</td><td>Limit CPU <code>currencyservice</code> 200m → 1000m. Request CPU (100m), jumlah pod, dan service lain tetap.</td><td class="n">3</td><td>Kejenuhan currency sebagai penyebab</td></tr>
+<tr><td>S3 + koneksi</td><td>Tidak ada. Selama run, tabel conntrack ketiga worker dibaca tiap 5 detik untuk mencatat pod <code>currencyservice</code> tujuan tiap koneksi <code>frontend</code>.</td><td class="n">2</td><td>Mekanisme pembagian beban</td></tr>
+</table>
+<p>Semua run baru mengumpulkan event namespace dan daftar pod di akhir run. Event dihitung hanya jika waktunya di dalam window pengukuran run tersebut.</p>
+<p>Sebelum run, kube-proxy di ketiga worker berada dalam CrashLoopBackOff setelah host dinyalakan ulang, sehingga <code>frontend</code> tidak bisa menghubungi <code>currencyservice</code>. Batas inotify node dinaikkan dan pod kube-proxy serta ingress dibuat ulang, prosedur yang sama dengan pemulihan otomatis di <code>run_plan.py</code>. Run kontrol menunjukkan hasil setelah pemulihan setara dengan baseline.</p>
+
+<h2>2. Hasil per run</h2>
+<table>
+<tr><th>Kelompok</th><th class="n">Run</th><th class="n">Gagal saat burst</th><th class="n">p95 median saat burst (ms)</th><th class="n">CPU currency puncak (core)</th><th class="n">Pod currency bekerja</th><th class="n">Restart currency</th></tr>
+<tr><td>S1 baseline (fase 2)</td><td class="n">3</td><td class="n">89,3–91,2%</td><td class="n">5044–5046</td><td class="n">0,20–0,25</td><td class="n">1 dari 1</td><td class="n">3–4</td></tr>
+<tr><td>S1 kontrol</td><td class="n">1</td><td class="n">89,1%</td><td class="n">5044</td><td class="n">0,29</td><td class="n">1 dari 1</td><td class="n">4</td></tr>
+<tr><td><b>S1 + limit 1000m</b></td><td class="n">3</td><td class="n"><b>0%</b></td><td class="n"><b>89–93</b></td><td class="n">0,71–0,72</td><td class="n">1 dari 1</td><td class="n"><b>0</b></td></tr>
+<tr><td>S3 baseline (fase 2)</td><td class="n">3</td><td class="n">0%</td><td class="n">105–583</td><td class="n">0,93–1,09</td><td class="n">9 dari 20</td><td class="n">0</td></tr>
+<tr><td>S3 + koneksi</td><td class="n">2</td><td class="n">0%</td><td class="n">79, 333</td><td class="n">1,11–1,23</td><td class="n">10 dari 20</td><td class="n">0</td></tr>
+</table>
+<p class="cap">CPU puncak adalah jumlah CPU semua pod <code>currencyservice</code> (rate 1 menit) dari 5 detik sebelum burst sampai 60 detik setelah burst. Pod bekerja: CPU rata-rata di window lebih dari 10% limit.</p>
+
+<h2>3. Uji penyebab: menaikkan limit CPU currencyservice</h2>
+<img class="fig" src="figures/05-limit-currency.png">
+<p class="cap">Gambar 1. Request gagal dan p95 median saat burst. Titik: satu run (belah ketupat: kontrol). Garis hitam: median. Garis putus-putus: SLO (gagal 1%, p95 300 ms). Sumbu p95 logaritmik di atas 500 ms.</p>
+<img class="fig" src="figures/05-timeline-limit.png">
+<p class="cap">Gambar 2. Satu run baseline dan satu run limit 1000m. Atas: CPU total <code>currencyservice</code>. Bawah: request gagal per detik. Area abu-abu: burst.</p>
+<ul>
+<li><b>Satu perubahan, kegagalan hilang.</b> Dengan 15 pod yang sama, hanya limit satu container yang dinaikkan, dan kegagalan 89–91% menjadi 0% pada ketiga run. p95 median 89–93 ms, di bawah SLO dan lebih rendah daripada S3 dengan 67 pod (105–583 ms).</li>
+<li><b>Kebutuhan CPU yang sebenarnya.</b> Saat burst 200 RPS, <code>currencyservice</code> memakai sampai 0,71–0,72 core. Dengan limit 200m, pod itu hanya mendapat sekitar 28% dari kebutuhannya, sehingga request menumpuk sampai timeout generator (sekitar 5 detik).</li>
+<li><b>Restart ikut hilang.</b> Pada limit 1000m tidak ada restart dan tidak ada event liveness probe gagal di window run.</li>
+</ul>
+<p>Karena service lain tidak diubah, hasil ini menutup kemungkinan bahwa <code>frontend</code>, <code>cartservice</code>, atau ingress yang menjadi penyebab pada S1. Batas kapasitas S1 pada burst ini adalah CPU <code>currencyservice</code>.</p>
+
+<h2 class="pb">4. Uji mekanisme: koneksi frontend ke currencyservice</h2>
+<img class="fig" src="figures/05-koneksi-cpu.png" style="width:75%">
+<p class="cap">Gambar 3. Tiap titik satu pod <code>currencyservice</code> pada run S3 (20 pod × 2 run). Sumbu x: jumlah pod <code>frontend</code> yang koneksinya diarahkan ke pod itu. Sumbu y: CPU rata-rata pod saat window burst dibagi limit 200m.</p>
+<table>
+<tr><th>Ukuran (S3, 16 frontend, 20 currency)</th><th class="n">r1</th><th class="n">r2</th></tr>
+<tr><td>Koneksi per pod <code>frontend</code></td><td class="n">1</td><td class="n">1</td></tr>
+<tr><td>Koneksi yang sama di semua snapshot window burst (24 snapshot)</td><td class="n">100%</td><td class="n">100%</td></tr>
+<tr><td>Pod <code>currencyservice</code> yang mendapat koneksi</td><td class="n">10 dari 20</td><td class="n">10 dari 20</td></tr>
+<tr><td>Harapan jika 16 koneksi dipasang acak ke 20 pod</td><td class="n">11,2</td><td class="n">11,2</td></tr>
+<tr><td>Pod yang bekerja (CPU &gt; 10% limit)</td><td class="n">10</td><td class="n">10</td></tr>
+</table>
+<table>
+<tr><th>Frontend terhubung ke pod</th><th class="n">Jumlah pod (2 run)</th><th class="n">CPU rata-rata saat burst / limit</th></tr>
+<tr><td>0</td><td class="n">20</td><td class="n">0,002</td></tr>
+<tr><td>1</td><td class="n">12</td><td class="n">0,30–0,34</td></tr>
+<tr><td>2</td><td class="n">6</td><td class="n">0,56–0,59</td></tr>
+<tr><td>3</td><td class="n">1</td><td class="n">0,75</td></tr>
+<tr><td>5</td><td class="n">1</td><td class="n">0,86</td></tr>
+</table>
+<ul>
+<li><b>Pod yang menerima beban tepat pod yang punya koneksi.</b> Semua 20 pod tanpa koneksi hampir nol CPU; semua 20 pod dengan koneksi bekerja. Korelasi jumlah <code>frontend</code> terhubung dengan CPU pod: 0,96.</li>
+<li><b>Koneksi dipilih sekali, lalu menetap.</b> Tiap <code>frontend</code> memakai satu koneksi TCP ke ClusterIP <code>currencyservice</code>. kube-proxy memilih pod tujuan saat koneksi dibuat (entri NAT di conntrack), dan pilihan itu tidak berubah selama run. Request gRPC berikutnya berjalan di koneksi yang sama, sehingga pod yang tidak terpilih tidak pernah menerima request.</li>
+<li><b>Jumlah pod yang bekerja sesuai pemilihan acak.</b> 10 pod terhubung, dekat dengan harapan 11,2 untuk 16 pilihan acak dari 20 pod. Pada r2, pod <code>currencyservice</code> tertua (sejak 2 November) memegang 5 koneksi. Pada r1, pod <code>currencyservice</code> baru saja dibuat ulang sebelum run, dan tidak ada pod yang memegang lebih dari 3.</li>
+</ul>
+<p>Data ini menjelaskan temuan laporan 03 dan 04 bahwa S3 (20 pod) tidak lebih baik dari S2 (10 pod): pod tambahan hanya menambah kapasitas jika ada <code>frontend</code> yang kebetulan terhubung ke sana.</p>
+
+<h2>5. Penyebab restart</h2>
+<table>
+<tr><th>Event kubelet (S1 kontrol)</th><th class="n">Terakhir (detik setelah burst)</th></tr>
+<tr><td><i>Liveness probe failed: timeout: health rpc did not complete within 1s</i></td><td class="n">+84</td></tr>
+<tr><td><i>Readiness probe failed: timeout: health rpc did not complete within 1s</i></td><td class="n">+86</td></tr>
+<tr><td><i>Container server failed liveness probe, will be restarted</i> (Killing)</td><td class="n">+84</td></tr>
+</table>
+<p>Manifest memakai liveness probe gRPC dengan <code>timeoutSeconds: 1</code> dan <code>failureThreshold: 3</code>. Pod yang CPU-nya di limit tidak menjawab health check dalam 1 detik, tiga kali berturut-turut, lalu kubelet mematikannya. Pada S1 hal ini menghilangkan satu-satunya pod <code>currencyservice</code> di tengah beban tinggi. Restart tercatat 4 kali pada run kontrol (metrik <code>restarts</code>) dan 0 kali pada run limit 1000m.</p>
+
+<h2>6. Status dugaan dari laporan 03 dan 04</h2>
+<table>
+<tr><th style="width:32%">Dugaan</th><th style="width:14%">Status</th><th>Bukti</th></tr>
+<tr><td><code>frontend</code> menunggu <code>currencyservice</code>; kejenuhan currency penyebab kegagalan</td><td>Terbukti</td><td>Hanya limit currency diubah: gagal 89–91% → 0%, p95 5044 → 89–93 ms (3.)</td></tr>
+<tr><td>Beban timpang karena koneksi gRPC jangka panjang lewat ClusterIP</td><td>Terbukti</td><td>Satu koneksi per <code>frontend</code>, menetap; pod tanpa koneksi menganggur; CPU sebanding jumlah koneksi (4.)</td></tr>
+<tr><td>Restart karena liveness probe gagal saat CPU di limit</td><td>Terbukti</td><td>Event <i>Liveness probe failed ... within 1s</i> dan <i>Killing</i>; tidak ada pada limit 1000m (5.)</td></tr>
+</table>
+
+<h2>7. Batasan</h2>
+<div class="warn">
+<ul>
+<li><b>Jumlah run kecil.</b> Kontrol hanya 1 run dan S3 2 run. Hasil limit 1000m sangat jauh dari baseline (0% vs 89–91% pada 3 dari 3 run), sehingga selisihnya tidak bergantung pada variasi antar run.</li>
+<li><b>Limit 1000m adalah uji penyebab, bukan solusi yang dievaluasi.</b> Request CPU tetap 100m, sehingga pod boleh memakai CPU node yang tidak dijamin. Apakah right-sizing ini lebih murah dari pre-scale, dan apakah aman pada node yang penuh, adalah pertanyaan fase 5.</li>
+<li><b>Hanya halaman utama.</b> Sama seperti laporan sebelumnya, alur checkout tidak diuji.</li>
+<li><b>Hitungan event.</b> Kubernetes menggabungkan event berulang, sehingga jumlah <i>Killing</i> (2) lebih kecil dari restart yang tercatat (4). Waktu di tabel 5 adalah kemunculan terakhir.</li>
+<li><b>Mekanisme dari sisi jaringan.</b> Pembagian per koneksi diukur dari tabel NAT, bukan dari kode <code>frontend</code>. Data cukup untuk menunjukkan bahwa koneksi menetap dan menentukan beban, tetapi tidak menunjukkan apakah <code>frontend</code> bisa dikonfigurasi untuk membuka koneksi ke banyak pod.</li>
+</ul>
+</div>
+
+<h2>8. Artinya untuk fase 5 (solusi)</h2>
+<ul>
+<li><b>Kapasitas efektif currency bisa dinaikkan dengan dua cara yang kini terbukti relevan:</b> memberi CPU lebih per pod (right-sizing), atau membuat pod tambahan benar-benar menerima beban (pembagian per request, misalnya headless Service dengan client-side round robin, atau service mesh).</li>
+<li><b>Menambah pod tanpa mengubah pembagian beban tidak efektif</b>, karena pod baru hanya bekerja jika <code>frontend</code> kebetulan terhubung ke sana, dan <code>frontend</code> yang sudah ada tidak berpindah koneksi.</li>
+<li><b>Timeout liveness 1 detik membuat kejenuhan berubah menjadi kegagalan total</b>; menaikkan timeout probe adalah perbaikan kecil yang bisa diuji terpisah.</li>
+<li>Sel fase 5 dibandingkan dengan baseline yang sama (S1 baseline, HPA CPU, pre-scale, S3) memakai ukuran di tabel 2.</li>
+</ul>
+
+</body>
+</html>

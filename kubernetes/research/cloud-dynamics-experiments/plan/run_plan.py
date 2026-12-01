@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs the experiment plan in docs/tugas-1/rencana-riset.md (phases 1-3), unattended.
+"""Runs the experiment plan in docs/tugas-1/rencana-riset.md (phases 1-3, verification phase 4), unattended.
 
 Resumable: finished cells are kept in results/_plan/state.json and skipped on restart.
   python3 plan/run_plan.py            # everything
@@ -160,7 +160,8 @@ def sleep_until(epoch):
         time.sleep(d)
 
 
-def run_cell(cell_id, meta, scenario, setting, rep, *, warm=True, warm_rps=10, setup=None, on_start=None, cleanup=None):
+def run_cell(cell_id, meta, scenario, setting, rep, *, warm=True, warm_rps=10, setup=None, on_start=None, cleanup=None,
+             after=None):
     if cell_id in STATE["done"]:
         log(f"skip {cell_id} (done)")
         return STATE["done"][cell_id]
@@ -179,6 +180,8 @@ def run_cell(cell_id, meta, scenario, setting, rep, *, warm=True, warm_rps=10, s
         exp_id = run_experiment(scenario, replicas_str(setting), rep, on_start=on_start,
                                 warmup_seconds=1 if meta.get("cold") else None)
         collect(exp_id)
+        if after:
+            after(RES / exp_id)
         (RES / exp_id / "cell.json").write_text(json.dumps({"cell": cell_id, **meta}, indent=2))
         STATE["done"][cell_id] = exp_id
         save_state()
@@ -486,6 +489,83 @@ def phase3():
     write_summary()
 
 
+WORKERS_NODES = ("mylab99-worker", "mylab99-worker2", "mylab99-worker3")
+CUR_LIMIT_BASE, CUR_LIMIT_HIGH = "200m", "1000m"
+
+
+def set_currency_cpu_limit(limit):
+    patch = json.dumps({"spec": {"template": {"spec": {"containers": [
+        {"name": "server", "resources": {"limits": {"cpu": limit}}}]}}}})
+    kubectl("-n", NS, "patch", "deploy", "currencyservice", "-p", patch)
+    kubectl("-n", NS, "rollout", "status", "deploy/currencyservice", "--timeout=300s")
+
+
+def snapshot_pods(path):
+    path.write_text(kubectl("-n", NS, "get", "pods", "-o", "json", capture=True))
+
+
+def conntrack_sampler(out, until_fn, every=5):
+    """Every `every` s, record which currencyservice pod each frontend's ClusterIP connection was NATed to."""
+    cip = kubectl("-n", NS, "get", "svc", "currencyservice", "-o", "jsonpath={.spec.clusterIP}", capture=True).strip()
+
+    def loop(epoch):
+        with open(out, "w") as f:
+            f.write("epoch,node,src_ip,src_port,dst_pod_ip\n")
+            while time.time() < until_fn(epoch):
+                now = int(time.time())
+                for n in WORKERS_NODES:
+                    r = subprocess.run(["docker", "exec", n, "conntrack", "-L", "-p", "tcp", "--orig-dst", cip,
+                                        "--dport", "7000"], capture_output=True, text=True)
+                    for line in r.stdout.splitlines():
+                        if "ESTABLISHED" not in line:
+                            continue
+                        kv = [t.split("=", 1) for t in line.split() if "=" in t]
+                        srcs = [v for k, v in kv if k == "src"]
+                        sport = next(v for k, v in kv if k == "sport")
+                        f.write(f"{now},{n},{srcs[0]},{sport},{srcs[1]}\n")
+                f.flush()
+                time.sleep(every)
+    return loop
+
+
+def save_events(d):
+    d.joinpath("events.json").write_text(kubectl("-n", NS, "get", "events", "-o", "json", capture=True))
+    snapshot_pods(d / "pods-end.json")
+
+
+def phase4():
+    """Verification: control S1, S1 with a higher currencyservice CPU limit, S3 with per-connection snapshots."""
+    L0 = STATE["L0"]
+    scn, bs, bd = burst_cell_scn(L0, 4)
+    tmp = PLAN / "tmp"
+    tmp.mkdir(exist_ok=True)
+    conn_file = tmp / "currency-connections.csv"
+
+    def with_conn(d):
+        if conn_file.exists():
+            conn_file.replace(d / "currency-connections.csv")
+        save_events(d)
+
+    def raise_limit():
+        set_currency_cpu_limit(CUR_LIMIT_HIGH)
+
+    sampler = conntrack_sampler(conn_file, lambda epoch: epoch + bs + bd + 360 + 60)
+    cells = [("p4-S3-conn", "S3", r) for r in (1, 2)] + [("p4-S1-cur1000m", "S1", r) for r in (1, 2, 3)]
+    random.Random(SEED + 4).shuffle(cells)
+    cells = [("p4-S1-control", "S1", 1)] + cells      # control first: is the environment still like phase 2?
+    if A.smoke:
+        cells = cells[:1]
+    for name, s, r in cells:
+        high = "cur1000m" in name
+        meta = {"phase": 4, "variant": name.split("-", 2)[2], "setting": s, "mult": 4, "L0": L0, "rep": r,
+                "burst_start": bs, "burst_s": bd,
+                "currency_cpu_limit": CUR_LIMIT_HIGH if high else CUR_LIMIT_BASE}
+        run_cell(f"{name}-r{r}", meta, scn, s, r, warm_rps=min(25, L0),
+                 setup=raise_limit if high else None, on_start=sampler, after=with_conn,
+                 cleanup=(lambda: set_currency_cpu_limit(CUR_LIMIT_BASE)) if high else None)
+    write_summary()
+
+
 def main():
     global A, PLAN, STATE
     ap = argparse.ArgumentParser()
@@ -510,6 +590,8 @@ def main():
         phase2()
     if "3" in phases:
         phase3()
+    if "4" in phases:
+        phase4()
     write_summary()
     log(f"ALL DONE. done={len(STATE['done'])} failed={len(STATE.get('failed', {}))} summary={PLAN / 'summary.csv'}")
 

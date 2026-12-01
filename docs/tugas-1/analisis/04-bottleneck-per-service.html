@@ -161,6 +161,7 @@
 </ul>
 
 <h2>7. Batasan</h2>
+<p><b>Pembaruan:</b> dugaan di 4.3 (restart karena liveness probe), 4.4 (koneksi gRPC), dan hubungan sebab currency → kegagalan sudah diuji dengan 6 run baru dan terbukti. Lihat laporan 05.</p>
 <div class="warn">
 <ul>
 <li><b>Korelasi, bukan kausal.</b> Tidak ada p95 dan error rate per service (<code>linkerd_*</code> kosong di 29 dari 29 run). Hubungan "frontend menunggu currency" disimpulkan dari CPU yang menempel di limit pada service itu dan rendah di frontend, bukan dari pengukuran di hop itu.</li>

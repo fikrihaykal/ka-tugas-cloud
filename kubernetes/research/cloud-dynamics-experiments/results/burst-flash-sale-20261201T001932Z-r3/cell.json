@@ -1,0 +1,12 @@
+{
+  "cell": "p4-S1-cur1000m-r3",
+  "phase": 4,
+  "variant": "cur1000m",
+  "setting": "S1",
+  "mult": 4,
+  "L0": 50,
+  "rep": 3,
+  "burst_start": 120,
+  "burst_s": 60,
+  "currency_cpu_limit": "1000m"
+}

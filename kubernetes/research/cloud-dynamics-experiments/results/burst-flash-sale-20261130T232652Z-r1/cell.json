@@ -1,0 +1,12 @@
+{
+  "cell": "p4-S1-control-r1",
+  "phase": 4,
+  "variant": "control",
+  "setting": "S1",
+  "mult": 4,
+  "L0": 50,
+  "rep": 1,
+  "burst_start": 120,
+  "burst_s": 60,
+  "currency_cpu_limit": "200m"
+}

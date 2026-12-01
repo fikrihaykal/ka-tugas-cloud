@@ -460,3 +460,95 @@
 2026-11-02 14:25:40  cell p3-hpa-cpu-r3 -> burst-flash-sale-20261102T071312Z-r3
 2026-11-02 14:26:01  skip p3-prescale-r3 (done)
 2026-11-02 14:26:01  ALL DONE. done=29 failed=0 summary=/home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/_plan/summary.csv
+2026-12-01 06:24:53  plan start smoke=False phases=4 seed=20261102
+2026-12-01 06:24:53  === CELL p4-S1-control-r1 {"phase": 4, "variant": "control", "setting": "S1", "mult": 4, "L0": 50, "rep": 1, "burst_start": 120, "burst_s": 60, "currency_cpu_limit": "200m"}
+2026-12-01 06:24:57  warm-up 120s at 25 RPS
+2026-12-01 06:26:52    | Experiment ID : burst-flash-sale-20261130T232652Z-r1
+2026-12-01 06:26:52    | Profile       : burst-flash-sale
+2026-12-01 06:26:52    | Target        : http://online-boutique.127.0.0.1.sslip.io/
+2026-12-01 06:26:52    | Result        : /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-20261130T232652Z-r1
+2026-12-01 06:26:52    | Target: http://online-boutique.127.0.0.1.sslip.io/
+2026-12-01 06:26:52    | OK: target is reachable.
+2026-12-01 06:26:52    | Warm-up: 30s at 5 RPS
+2026-12-01 06:27:21    | Measurement starts: 1796081241
+2026-12-01 06:36:59    | Measurement ends: 1796081819
+2026-12-01 06:36:59    | Cool-down: 15s
+2026-12-01 06:37:13    | Completed: burst-flash-sale-20261130T232652Z-r1
+2026-12-01 06:37:13    | Measurement window: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-20261130T232652Z-r1/measurement-window.env
+2026-12-01 06:37:33  cell p4-S1-control-r1 -> burst-flash-sale-20261130T232652Z-r1
+2026-12-01 06:37:53  === CELL p4-S3-conn-r2 {"phase": 4, "variant": "conn", "setting": "S3", "mult": 4, "L0": 50, "rep": 2, "burst_start": 120, "burst_s": 60, "currency_cpu_limit": "200m"}
+2026-12-01 06:38:38  warm-up 120s at 25 RPS
+2026-12-01 06:40:34    | Experiment ID : burst-flash-sale-20261130T234034Z-r2
+2026-12-01 06:40:34    | Profile       : burst-flash-sale
+2026-12-01 06:40:34    | Target        : http://online-boutique.127.0.0.1.sslip.io/
+2026-12-01 06:40:34    | Result        : /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-20261130T234034Z-r2
+2026-12-01 06:40:34    | Target: http://online-boutique.127.0.0.1.sslip.io/
+2026-12-01 06:40:34    | OK: target is reachable.
+2026-12-01 06:40:34    | Warm-up: 30s at 5 RPS
+2026-12-01 06:41:03    | Measurement starts: 1796082063
+2026-12-01 06:50:39    | Measurement ends: 1796082639
+2026-12-01 06:50:39    | Cool-down: 15s
+2026-12-01 06:50:54    | Completed: burst-flash-sale-20261130T234034Z-r2
+2026-12-01 06:50:54    | Measurement window: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-20261130T234034Z-r2/measurement-window.env
+2026-12-01 06:51:14  cell p4-S3-conn-r2 -> burst-flash-sale-20261130T234034Z-r2
+2026-12-01 06:51:33  === CELL p4-S1-cur1000m-r1 {"phase": 4, "variant": "cur1000m", "setting": "S1", "mult": 4, "L0": 50, "rep": 1, "burst_start": 120, "burst_s": 60, "currency_cpu_limit": "1000m"}
+2026-12-01 06:51:39  warm-up 120s at 25 RPS
+2026-12-01 06:53:34    | Experiment ID : burst-flash-sale-20261130T235334Z-r1
+2026-12-01 06:53:34    | Profile       : burst-flash-sale
+2026-12-01 06:53:34    | Target        : http://online-boutique.127.0.0.1.sslip.io/
+2026-12-01 06:53:34    | Result        : /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-20261130T235334Z-r1
+2026-12-01 06:53:34    | Target: http://online-boutique.127.0.0.1.sslip.io/
+2026-12-01 06:53:34    | OK: target is reachable.
+2026-12-01 06:53:34    | Warm-up: 30s at 5 RPS
+2026-12-01 06:54:03    | Measurement starts: 1796082843
+2026-12-01 07:03:38    | Measurement ends: 1796083418
+2026-12-01 07:03:38    | Cool-down: 15s
+2026-12-01 07:03:52    | Completed: burst-flash-sale-20261130T235334Z-r1
+2026-12-01 07:03:52    | Measurement window: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-20261130T235334Z-r1/measurement-window.env
+2026-12-01 07:04:13  cell p4-S1-cur1000m-r1 -> burst-flash-sale-20261130T235334Z-r1
+2026-12-01 07:04:34  === CELL p4-S1-cur1000m-r2 {"phase": 4, "variant": "cur1000m", "setting": "S1", "mult": 4, "L0": 50, "rep": 2, "burst_start": 120, "burst_s": 60, "currency_cpu_limit": "1000m"}
+2026-12-01 07:04:39  warm-up 120s at 25 RPS
+2026-12-01 07:06:33    | Experiment ID : burst-flash-sale-20261201T000633Z-r2
+2026-12-01 07:06:33    | Profile       : burst-flash-sale
+2026-12-01 07:06:33    | Target        : http://online-boutique.127.0.0.1.sslip.io/
+2026-12-01 07:06:33    | Result        : /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-20261201T000633Z-r2
+2026-12-01 07:06:33    | Target: http://online-boutique.127.0.0.1.sslip.io/
+2026-12-01 07:06:34    | OK: target is reachable.
+2026-12-01 07:06:34    | Warm-up: 30s at 5 RPS
+2026-12-01 07:07:02    | Measurement starts: 1796083622
+2026-12-01 07:16:36    | Measurement ends: 1796084196
+2026-12-01 07:16:36    | Cool-down: 15s
+2026-12-01 07:16:49    | Completed: burst-flash-sale-20261201T000633Z-r2
+2026-12-01 07:16:49    | Measurement window: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-20261201T000633Z-r2/measurement-window.env
+2026-12-01 07:17:12  cell p4-S1-cur1000m-r2 -> burst-flash-sale-20261201T000633Z-r2
+2026-12-01 07:17:33  === CELL p4-S1-cur1000m-r3 {"phase": 4, "variant": "cur1000m", "setting": "S1", "mult": 4, "L0": 50, "rep": 3, "burst_start": 120, "burst_s": 60, "currency_cpu_limit": "1000m"}
+2026-12-01 07:17:38  warm-up 120s at 25 RPS
+2026-12-01 07:19:32    | Experiment ID : burst-flash-sale-20261201T001932Z-r3
+2026-12-01 07:19:32    | Profile       : burst-flash-sale
+2026-12-01 07:19:32    | Target        : http://online-boutique.127.0.0.1.sslip.io/
+2026-12-01 07:19:32    | Result        : /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-20261201T001932Z-r3
+2026-12-01 07:19:32    | Target: http://online-boutique.127.0.0.1.sslip.io/
+2026-12-01 07:19:32    | OK: target is reachable.
+2026-12-01 07:19:32    | Warm-up: 30s at 5 RPS
+2026-12-01 07:20:00    | Measurement starts: 1796084400
+2026-12-01 07:29:31    | Measurement ends: 1796084971
+2026-12-01 07:29:31    | Cool-down: 15s
+2026-12-01 07:29:46    | Completed: burst-flash-sale-20261201T001932Z-r3
+2026-12-01 07:29:46    | Measurement window: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-20261201T001932Z-r3/measurement-window.env
+2026-12-01 07:30:06  cell p4-S1-cur1000m-r3 -> burst-flash-sale-20261201T001932Z-r3
+2026-12-01 07:30:28  === CELL p4-S3-conn-r1 {"phase": 4, "variant": "conn", "setting": "S3", "mult": 4, "L0": 50, "rep": 1, "burst_start": 120, "burst_s": 60, "currency_cpu_limit": "200m"}
+2026-12-01 07:31:12  warm-up 120s at 25 RPS
+2026-12-01 07:33:06    | Experiment ID : burst-flash-sale-20261201T003306Z-r1
+2026-12-01 07:33:06    | Profile       : burst-flash-sale
+2026-12-01 07:33:06    | Target        : http://online-boutique.127.0.0.1.sslip.io/
+2026-12-01 07:33:06    | Result        : /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-20261201T003306Z-r1
+2026-12-01 07:33:06    | Target: http://online-boutique.127.0.0.1.sslip.io/
+2026-12-01 07:33:06    | OK: target is reachable.
+2026-12-01 07:33:06    | Warm-up: 30s at 5 RPS
+2026-12-01 07:33:36    | Measurement starts: 1796085216
+2026-12-01 07:43:05    | Measurement ends: 1796085785
+2026-12-01 07:43:05    | Cool-down: 15s
+2026-12-01 07:43:18    | Completed: burst-flash-sale-20261201T003306Z-r1
+2026-12-01 07:43:18    | Measurement window: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-20261201T003306Z-r1/measurement-window.env
+2026-12-01 07:43:40  cell p4-S3-conn-r1 -> burst-flash-sale-20261201T003306Z-r1
+2026-12-01 07:43:59  ALL DONE. done=35 failed=0 summary=/home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/_plan/summary.csv

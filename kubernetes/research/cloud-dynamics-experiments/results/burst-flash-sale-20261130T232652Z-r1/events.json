@@ -1,0 +1,271 @@
+{
+    "apiVersion": "v1",
+    "items": [
+        {
+            "apiVersion": "v1",
+            "count": 3,
+            "eventTime": null,
+            "firstTimestamp": "2026-11-30T12:47:09Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "currencyservice-78c7c87bc9-9d9tq",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "626029",
+                "uid": "ac27f80b-51e4-4cd9-b9cc-bd0d67c5f4d8"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-11-30T23:30:51Z",
+            "message": "Container image \"us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo/currencyservice:v0.10.7\" already present on machine",
+            "metadata": {
+                "creationTimestamp": "2026-11-30T23:29:53Z",
+                "name": "currencyservice-78c7c87bc9-9d9tq.18ecd36ffc61ab6e",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "703527",
+                "uid": "023d9b8d-607e-494f-80ba-d2bc89c96cff"
+            },
+            "reason": "Pulled",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker3",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker3"
+            },
+            "type": "Normal"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 3,
+            "eventTime": null,
+            "firstTimestamp": "2026-11-30T12:47:09Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "currencyservice-78c7c87bc9-9d9tq",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "626029",
+                "uid": "ac27f80b-51e4-4cd9-b9cc-bd0d67c5f4d8"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-11-30T23:30:51Z",
+            "message": "Created container server",
+            "metadata": {
+                "creationTimestamp": "2026-11-30T23:29:53Z",
+                "name": "currencyservice-78c7c87bc9-9d9tq.18ecd37014cb5a06",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "703528",
+                "uid": "5466f5c4-bfc2-4452-8e99-7f851dbd1fd1"
+            },
+            "reason": "Created",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker3",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker3"
+            },
+            "type": "Normal"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 3,
+            "eventTime": null,
+            "firstTimestamp": "2026-11-30T12:47:10Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "currencyservice-78c7c87bc9-9d9tq",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "626029",
+                "uid": "ac27f80b-51e4-4cd9-b9cc-bd0d67c5f4d8"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-11-30T23:30:51Z",
+            "message": "Started container server",
+            "metadata": {
+                "creationTimestamp": "2026-11-30T23:29:53Z",
+                "name": "currencyservice-78c7c87bc9-9d9tq.18ecd3704bb7a4a6",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "703529",
+                "uid": "41af49d3-25b8-4022-a9ef-2cb6a254a1ee"
+            },
+            "reason": "Started",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker3",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker3"
+            },
+            "type": "Normal"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 7,
+            "eventTime": null,
+            "firstTimestamp": "2026-11-30T23:29:29Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "currencyservice-78c7c87bc9-9d9tq",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "626029",
+                "uid": "ac27f80b-51e4-4cd9-b9cc-bd0d67c5f4d8"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-11-30T23:30:45Z",
+            "message": "Liveness probe failed: timeout: health rpc did not complete within 1s",
+            "metadata": {
+                "creationTimestamp": "2026-11-30T23:29:29Z",
+                "name": "currencyservice-78c7c87bc9-9d9tq.18ecf67d4d9b9e6f",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "703512",
+                "uid": "574674a1-d3fc-48d5-bc13-598bc92b4e7c"
+            },
+            "reason": "Unhealthy",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker3",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker3"
+            },
+            "type": "Warning"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 7,
+            "eventTime": null,
+            "firstTimestamp": "2026-11-30T23:29:30Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "currencyservice-78c7c87bc9-9d9tq",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "626029",
+                "uid": "ac27f80b-51e4-4cd9-b9cc-bd0d67c5f4d8"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-11-30T23:30:47Z",
+            "message": "Readiness probe failed: timeout: health rpc did not complete within 1s",
+            "metadata": {
+                "creationTimestamp": "2026-11-30T23:29:30Z",
+                "name": "currencyservice-78c7c87bc9-9d9tq.18ecf67da8db2c49",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "703514",
+                "uid": "e1f4ebf2-f49c-4c6e-9e77-da14bc302236"
+            },
+            "reason": "Unhealthy",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker3",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker3"
+            },
+            "type": "Warning"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 2,
+            "eventTime": null,
+            "firstTimestamp": "2026-11-30T23:29:48Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "currencyservice-78c7c87bc9-9d9tq",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "626029",
+                "uid": "ac27f80b-51e4-4cd9-b9cc-bd0d67c5f4d8"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-11-30T23:30:45Z",
+            "message": "Container server failed liveness probe, will be restarted",
+            "metadata": {
+                "creationTimestamp": "2026-11-30T23:29:48Z",
+                "name": "currencyservice-78c7c87bc9-9d9tq.18ecf681a8993b72",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "703513",
+                "uid": "3ca7c65a-8a31-4b43-accc-efa8ec70ca87"
+            },
+            "reason": "Killing",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker3",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker3"
+            },
+            "type": "Normal"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 3,
+            "eventTime": null,
+            "firstTimestamp": "2026-11-30T23:29:55Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "currencyservice-78c7c87bc9-9d9tq",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "626029",
+                "uid": "ac27f80b-51e4-4cd9-b9cc-bd0d67c5f4d8"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-11-30T23:30:53Z",
+            "message": "Readiness probe failed: timeout: failed to connect service \"10.244.1.2:7000\" within 1s: context deadline exceeded",
+            "metadata": {
+                "creationTimestamp": "2026-11-30T23:29:55Z",
+                "name": "currencyservice-78c7c87bc9-9d9tq.18ecf68359fc00b0",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "703536",
+                "uid": "73578243-85eb-47f5-b5c7-733804763c95"
+            },
+            "reason": "Unhealthy",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker3",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker3"
+            },
+            "type": "Warning"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 2,
+            "eventTime": null,
+            "firstTimestamp": "2026-11-30T23:23:43Z",
+            "involvedObject": {
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "online-boutique",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "702654",
+                "uid": "9bb8c6b0-c1a6-430b-8a54-7ada0a8bb229"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-11-30T23:24:22Z",
+            "message": "Scheduled for sync",
+            "metadata": {
+                "creationTimestamp": "2026-11-30T23:23:43Z",
+                "name": "online-boutique.18ecf62caa9ba947",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "702770",
+                "uid": "fb162c69-bbe9-4d38-9a30-81fa807d6f10"
+            },
+            "reason": "Sync",
+            "reportingComponent": "",
+            "reportingInstance": "",
+            "source": {
+                "component": "nginx-ingress-controller"
+            },
+            "type": "Normal"
+        }
+    ],
+    "kind": "List",
+    "metadata": {
+        "resourceVersion": ""
+    }
+}

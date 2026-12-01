@@ -151,9 +151,9 @@
 <div class="warn">
 <p><b>Batasan dan hal yang belum terbukti.</b></p>
 <ul>
-<li><b>Mekanisme ketimpangan beban belum diverifikasi.</b> Dugaan: <code>frontend</code> memakai satu koneksi gRPC jangka panjang ke tiap backend lewat ClusterIP, sehingga kube-proxy memilih pod hanya saat koneksi dibuat dan pod baru tidak ikut menerima beban. Pendukung: jumlah pod aktif mendekati hitungan pemilihan acak (8 frontend ke 10 pod ≈ 5,7 pod berbeda, teramati 5; 16 frontend ke 20 pod ≈ 11,9, teramati 8–9). Koneksinya belum diperiksa dan kode <code>frontend</code> belum dibaca.</li>
-<li><b>Penyebab restart <code>currencyservice</code> belum diverifikasi.</b> Dugaan: liveness probe gRPC gagal dijawab tepat waktu saat CPU di limit. Event kubelet tidak ada di data.</li>
-<li><b>Bottleneck adalah korelasi.</b> Tidak ada latency per service (metrik Linkerd kosong), jadi "frontend menunggu currency" disimpulkan dari pola CPU dan waktu, bukan diukur per hop.</li>
+<li><b>Mekanisme ketimpangan beban (sudah diverifikasi di laporan 05):</b> satu koneksi per <code>frontend</code>, menetap; pod tanpa koneksi menganggur. Dugaan awal: <code>frontend</code> memakai satu koneksi gRPC jangka panjang ke tiap backend lewat ClusterIP, sehingga kube-proxy memilih pod hanya saat koneksi dibuat dan pod baru tidak ikut menerima beban. Pendukung: jumlah pod aktif mendekati hitungan pemilihan acak (8 frontend ke 10 pod ≈ 5,7 pod berbeda, teramati 5; 16 frontend ke 20 pod ≈ 11,9, teramati 8–9). Koneksinya belum diperiksa dan kode <code>frontend</code> belum dibaca.</li>
+<li><b>Penyebab restart <code>currencyservice</code> (sudah diverifikasi di laporan 05):</b> liveness probe gRPC dengan timeout 1 detik gagal saat CPU di limit, lalu kubelet mematikan container.</li>
+<li><b>Bottleneck sebagai penyebab (sudah diverifikasi di laporan 05):</b> hanya limit CPU <code>currencyservice</code> dinaikkan ke 1000m, dan kegagalan S1 turun dari 89–91% ke 0%. Latency per hop tetap tidak diukur.</li>
 <li><b>Sebagian waktu startup adalah setting pod.</b> Readiness probe memakai periode 10 detik (<code>frontend</code> juga initial delay 10 detik), jadi waktu "dibuat sampai Ready" ikut terkuantisasi oleh setting itu. Kontribusinya belum dipisahkan dari waktu start container.</li>
 <li><b>S2 yang baru di-scale lebih baik dari yang dipanaskan</b> (p95 158–232 vs 377–413 ms), bertentangan dengan hipotesis di rencana-riset.md. Penyebabnya belum jelas.</li>
 <li><b>Variasi antar run besar.</b> S2 statis: satu dari tiga run gagal 21%. S3 statis: p95 105, 578, 583 ms. n = 3 per sel, jadi selisih kecil antar kolom tidak boleh dibaca sebagai ranking.</li>
@@ -200,7 +200,7 @@
 <tr><th style="width:12%">Sel</th><th>Yang diubah</th><th style="width:10%">Menjawab</th><th style="width:30%">Status</th></tr>
 <tr><td>Baseline</td><td>HPA CPU, mulai dari S1</td><td>—</td><td>Sudah ada: 34–42% gagal</td></tr>
 <tr><td>A</td><td>Pre-scale semua service ke S3 (67 pod)</td><td>—</td><td>Sudah ada: 0% gagal, p95 median 278–517 ms, pod <code>currencyservice</code> tersibuk di limit 65–94 detik</td></tr>
-<tr><td>B</td><td>S1, limit CPU <code>currencyservice</code> dinaikkan (misalnya 200m → 1000m), service lain tetap</td><td>RQ1</td><td>Belum dijalankan</td></tr>
+<tr><td>B</td><td>S1, limit CPU <code>currencyservice</code> dinaikkan (200m → 1000m), service lain tetap</td><td>RQ1</td><td>Sudah (laporan 05): 0% gagal, p95 89–93 ms, 0 restart. RQ1 terjawab ya.</td></tr>
 <tr><td>C</td><td>S3 dengan pembagian beban per request ke <code>currencyservice</code></td><td>RQ2</td><td>Belum dijalankan</td></tr>
 <tr><td>D</td><td>S1, hanya replica <code>currencyservice</code> ditambah, dengan pembagian per request (C)</td><td>RQ3</td><td>Belum dijalankan</td></tr>
 <tr><td>E</td><td>D, dengan HPA <code>currencyservice</code> berbasis CPU pod tersibuk</td><td>RQ3</td><td>Belum dijalankan</td></tr>
@@ -213,7 +213,8 @@
 <li><b>RQ3 terjawab ya</b> jika sel D atau E memenuhi gagal &lt; 1% dan p95 &lt; 300 ms dengan pod-detik lebih rendah dari sel A.</li>
 </ul>
 
-<h3>3.6 Langkah verifikasi yang perlu dilakukan lebih dulu</h3>
+<h3>3.6 Langkah verifikasi</h3>
+<p>Ketiga langkah di bawah sudah dijalankan pada fase 4 (6 run, laporan 05), dan ketiga dugaan terbukti.</p>
 <ul>
 <li>Hitung koneksi aktif dari <code>frontend</code> ke tiap pod <code>currencyservice</code>, lalu restart semua pod <code>frontend</code> pada S3 dan bandingkan sebaran CPU sebelum dan sesudah.</li>
 <li>Kumpulkan event kubelet (<code>Unhealthy</code>, <code>Killing</code>) untuk memastikan restart <code>currencyservice</code> disebabkan liveness probe.</li>

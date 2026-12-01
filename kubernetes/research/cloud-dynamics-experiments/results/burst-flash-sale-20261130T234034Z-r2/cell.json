@@ -1,0 +1,12 @@
+{
+  "cell": "p4-S3-conn-r2",
+  "phase": 4,
+  "variant": "conn",
+  "setting": "S3",
+  "mult": 4,
+  "L0": 50,
+  "rep": 2,
+  "burst_start": 120,
+  "burst_s": 60,
+  "currency_cpu_limit": "200m"
+}
