@@ -1,6 +1,6 @@
-# Rencana riset — pemulihan lambat dan kesiapan kapasitas saat burst
+# Rencana riset — autoscaling yang sadar bottleneck saat burst
 
-Dokumen kerja untuk Tugas 1 (Online Boutique). Menggabungkan tujuan, fenomena yang sudah ditemukan, dan rencana percobaan yang terukur. Cara menjalankan alat ada di [panduan.md](panduan.md). Penjelasan fenomena beserta grafik ada di [analisis/02-pemulihan-lambat-burst.pdf](analisis/02-pemulihan-lambat-burst.pdf).
+Dokumen kerja untuk Tugas 1 (Online Boutique). Menggabungkan tujuan, fenomena yang sudah ditemukan, dan rencana percobaan yang terukur. Cara menjalankan alat ada di [panduan.md](panduan.md). Penjelasan fenomena beserta grafik ada di [analisis/](analisis/): laporan 03 (laporan utama), 04 (bottleneck per service), dan 05 (verifikasi).
 
 ---
 
@@ -14,7 +14,7 @@ Dokumen kerja untuk Tugas 1 (Online Boutique). Menggabungkan tujuan, fenomena ya
 | 2 — Satu perilaku | Satu fenomena dari data (workload ↔ resource ↔ performance) dengan evidence angka. |
 | 3 — Research problem | Satu pertanyaan riset yang lahir dari fenomena itu. |
 
-**Tujuan riset** (usulan untuk Bagian 3 dan tugas lanjutan): memahami dan memperpendek jarak antara “pod sudah ada” dan “pod sudah melayani dengan sehat” saat burst flash sale. Perbaikan yang dicari ada di sisi infrastruktur (sinyal autoscaling, pre-scale, warm-up, ingress), bukan sekadar menambah jumlah pod.
+**Tujuan riset** (usulan untuk Bagian 3 dan tugas lanjutan): membangun dan mengevaluasi controller scaling yang mendeteksi risiko pelanggaran SLO lebih awal, menemukan service yang menjadi bottleneck dari sinyal per pod, dan memverifikasi bahwa kapasitas yang ditambahkan benar-benar menerima beban. Perubahan setelan infrastruktur saja (limit, jumlah pod, ambang HPA, service mesh) tidak dihitung sebagai kontribusi; hasil seperti itu hanya dipakai untuk diagnosis.
 
 **Kriteria keberhasilan**, ditetapkan sebelum run supaya hasil tidak diinterpretasi ulang sesudahnya:
 
@@ -54,15 +54,26 @@ p95 baru di bawah 300 ms saat beban sudah turun ke 76–264 RPS, yaitu 178–299
 
 R4 dan R8 memakai replica identik (frontend 8, currency 10, productcatalog 5, cart 4, ad 3, total 36 pod). Hasilnya gagal 44% vs 0%. Yang berbeda adalah riwayatnya: R4 datang tepat setelah scale up dari 23 pod (pod frontend berumur sekitar 6 menit), R8 datang setelah scale down dari 67 pod (sekitar 57 menit). Dugaan: pod yang sudah Ready belum tentu hangat. Bukti baru satu pasang run, jadi statusnya hipotesis. Umur pod tidak berurutan dengan p95 pada run lain, sehingga faktor lain masih mungkin berperan.
 
+### Temuan dari 29 run terencana dan fase 4 (2 November dan 1 Desember)
+
+Detail di laporan 03, 04, dan 05.
+
+- **Autoscaler terlambat.** HPA CPU memberi pod tambahan pertama +28–35 detik setelah burst, kegagalan sudah mulai +10–21 detik; 34–42% request gagal.
+- **Bottleneck di satu service.** Hanya `currencyservice` yang CPU-nya menyentuh limit (20 dari 21 run burst). Fase 4: menaikkan limit CPU service itu saja menghapus kegagalan S1 (89–91% → 0%).
+- **Pod bukan kapasitas.** Tiap `frontend` memegang satu koneksi gRPC yang menetap ke satu pod `currencyservice`; pada S3 hanya 10 dari 20 pod yang menerima beban, pod lain menganggur.
+- **Kejenuhan berubah menjadi kegagalan total.** Pod yang di limit dimatikan liveness probe (timeout 1 detik).
+
 ---
 
 ## 3. Pertanyaan riset
 
-> Pada burst 3–4 kali beban normal, berapa lama kapasitas tambahan baru benar-benar melayani dengan p95 sehat (lead time dari burst mulai), komponen mana yang paling besar menyumbangnya, dan strategi infrastruktur apa yang paling banyak memotongnya sambil menjaga request tetap berhasil?
+> Bagaimana mendeteksi risiko pelanggaran SLO saat burst lebih awal, menemukan service yang menjadi bottleneck dari sinyal per pod, dan memverifikasi bahwa kapasitas yang ditambahkan benar-benar menerima beban, sehingga request gagal tetap di bawah 1% dan p95 di bawah 300 ms dengan biaya resource lebih rendah daripada pre-scale penuh?
 
-Komponen lead time yang diukur terpisah: deteksi sinyal, keputusan scale, penjadwalan pod, penarikan image, startup, dan warm-up sampai p95 sehat.
+- **RQ1 (deteksi).** Sinyal mana yang memberi peringatan paling awal: laju kenaikan RPS di ingress, tren p95/error, atau kejenuhan pod tersibuk per service, dan berapa detik lebih awal dibanding HPA CPU?
+- **RQ2 (lokalisasi).** Apakah service bottleneck dapat ditentukan otomatis dari CPU pod tersibuk terhadap limit dan urutan waktu jenuh?
+- **RQ3 (verifikasi kapasitas efektif).** Apakah memeriksa pod aktif terhadap total pod setelah scale-out, lalu menyeimbangkan ulang bila pod baru tidak menerima beban, lebih baik daripada scale-out tanpa pemeriksaan itu?
 
-Strategi yang dibandingkan: HPA berbasis CPU, HPA berbasis RPS atau in-flight request (KEDA), pre-scale terjadwal, pre-scale plus warm-up, dan opsional load shedding di ingress.
+Kontribusi yang diusulkan: controller dengan lima langkah, yaitu deteksi, lokalisasi, estimasi kapasitas dari model beban → CPU (currency ≈ 0,0035–0,0037 core per RPS), aksi hanya pada service bottleneck, dan verifikasi kapasitas efektif. Rincian di laporan 03, Bagian 3.4.
 
 ---
 
@@ -98,15 +109,17 @@ Memakai konfigurasi yang sudah pernah dijalankan, supaya terbukti bisa di-deploy
 | 1. Kapasitas | Step load naik lalu turun (10, 25, 50, 100, 150, 200 RPS, 60–90 detik per tahap) pada S1, S2, S3, masing-masing 2 kali. | 6 | Titik lutut C per setting, apakah kapasitas naik linear terhadap pod, dan histeresis naik vs turun |
 | 2. Burst statik | Tanpa autoscaler. Setting {S1, S2, S3} × burst {3×, 4×} dari L0, masing-masing 3 kali. L0 adalah RPS tertinggi di mana S1 masih memenuhi SLO (dari Fase 1). Tambah pembanding dingin vs hangat di S2 pada 4×, 3 kali per kondisi. | 18 + 6 | Pengaruh pod dan burst, bukti ada atau tidaknya efek pod dingin |
 | 3. Autoscale | Pada burst 4×: HPA CPU, HPA RPS atau in-flight, pre-scale terjadwal, pre-scale plus warm-up, masing-masing 3 kali. | 12 | Lead time per strategi |
+| 4. Verifikasi (selesai) | Kontrol S1 (1 run), S1 dengan limit CPU currency 1000m (3 run), S3 dengan snapshot conntrack (2 run). | 6 | Bukti penyebab, mekanisme koneksi, dan penyebab restart (laporan 05) |
+| 5. Controller | Controller penuh dan ablasi tanpa langkah verifikasi, masing-masing 3 kali, pada burst 4× dari S1. Pembanding: HPA CPU dan pre-scale dari fase 3. Ditambah analisis offline waktu peringatan tiap sinyal dari 35 run yang ada. | 6 | Jawaban RQ1–RQ3 |
 
-Total sekitar 42 run. Satu run efektif sekitar 20 menit (600 detik uji ditambah reset dan pemanasan), jadi sekitar 14 jam.
+Rencana awal fase 0–3 sekitar 42 run; yang dijalankan 29 run (KEDA tidak terpasang). Fase 4 menambah 6 run. Satu run efektif sekitar 13–15 menit.
 
 **Versi ringkas untuk Tugas 1:** Fase 0, 1, dan 2 tanpa sel 3× (6 + 9 + 6 = 21 run, sekitar 7 jam). Cukup untuk Bagian 2 dan 3 dengan angka yang terukur.
 
 ### 4.4 Keputusan yang masih terbuka
 
-- Waktu yang tersedia. Kalau terbatas, Fase 1 saja sudah memberi kapasitas per setting, linearitasnya, dan ada tidaknya histeresis.
-- Batas pengumpulan Tugas 1, dan apakah Fase 3 boleh masuk. [panduan.md](panduan.md) bagian 3.4 melarang mengubah replica dan memasang autoscaler pada baseline Tugas 1, jadi Fase 2 (mengubah replica) dan Fase 3 (autoscaler) perlu konfirmasi bahwa aturan itu hanya berlaku untuk dua run baseline.
+- Cara controller menyeimbangkan ulang koneksi tanpa mengubah kode aplikasi. Opsi paling realistis: me-restart pod `frontend` satu per satu setelah pod `currencyservice` baru Ready, supaya koneksinya tersebar ulang. Risikonya mengganggu request saat burst, dan itu ikut diukur.
+- Apakah fase 5 dijalankan untuk Tugas 1 atau cukup sebagai rancangan evaluasi. Soal hanya mewajibkan rancangan.
 
 ---
 

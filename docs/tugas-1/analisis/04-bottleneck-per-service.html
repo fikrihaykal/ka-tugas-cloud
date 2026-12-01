@@ -176,9 +176,8 @@
 
 <h2>8. Langkah berikutnya</h2>
 <ol>
-<li><b>Verifikasi mekanisme.</b> Hitung koneksi aktif per pod <code>currencyservice</code> dan baca kode <code>frontend</code>, lalu restart <code>frontend</code> dan lihat sebaran CPU berubah atau tidak.</li>
-<li><b>Uji kausal tanpa mengubah service lain.</b> Naikkan limit CPU <code>currencyservice</code> saja (misalnya 200m → 1000m) dan ulang 3 run burst S1. Jika kegagalan 89–91% hilang, kejenuhan service ini terbukti sebagai penyebab (laporan 03, Bagian 3.5 sel B).</li>
-<li><b>Perbaiki pengukuran.</b> Perbaiki query <code>CPU_THROTTLED</code> dan kumpulkan event kubelet (<code>Unhealthy</code>, <code>Killing</code>) untuk memastikan penyebab restart.</li>
+<li><b>Verifikasi penyebab dan mekanisme.</b> Sudah dilakukan pada fase 4 (laporan 05): ketiga dugaan di laporan ini terbukti.</li>
+<li><b>Controller yang sadar bottleneck.</b> Sinyal di laporan ini (CPU pod tersibuk terhadap limit, pod aktif terhadap total, urutan jenuh) dipakai sebagai masukan controller yang mendeteksi, melokalisasi, dan memverifikasi scale-out (laporan 03, Bagian 3.4).</li>
 <li><b>Perluas beban.</b> Tambahkan alur yang memanggil checkout, payment, dan shipping, supaya service yang sekarang tidak teruji ikut dinilai.</li>
 </ol>
 

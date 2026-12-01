@@ -40,7 +40,7 @@
 <li><b>Fenomena utama: scaling delay.</b> Pada burst 4× (50 → 200 RPS selama 60 detik), HPA CPU baru mendapat pod tambahan 28–35 detik setelah burst mulai, dan kapasitas penuh 122–185 detik setelah burst mulai. Akibatnya 34–42% request gagal selama burst. Pre-scale terjadwal 60 detik sebelum burst menghasilkan 0 request gagal pada 3 dari 3 run.</li>
 <li><b>Waktu scale-out terurai:</b> HPA membuat pod pertama 2–17 detik setelah burst mulai (deteksi cepat), tetapi pod butuh median sekitar 30 detik dari dibuat sampai Ready, dan HPA masih membuat pod sampai 64–130 detik. Yang lambat adalah rantai deteksi, penambahan bertahap, dan startup pod, bukan satu komponen saja.</li>
 <li><b>Asal-muasal: bottleneck di <code>currencyservice</code>.</b> Dari 11 service, hanya <code>currencyservice</code> yang CPU-nya menyentuh limit (20 dari 21 run burst), sementara <code>frontend</code> hanya 0,31 dari limit saat 89–91% request gagal. Pod tambahan tidak membagi bebannya: dari 20 pod, hanya 8–11 yang bekerja. Pre-scale menghilangkan kegagalan tetapi tidak kejenuhan, sehingga p95 tetap di atas 300 ms pada 26–58 dari 60 detik burst. Rincian di laporan 04.</li>
-<li><b>Research problem:</b> kapasitas ditambah dalam satuan pod untuk semua service, padahal saat burst performa ditentukan oleh satu service yang jenuh (<code>currencyservice</code>, laporan 04) dan replica tambahannya tidak menerima beban. Pertanyaannya: bagaimana mengarahkan kapasitas ke service bottleneck dan memastikan replica-nya bekerja, dengan biaya lebih rendah dari pre-scale penuh.</li>
+<li><b>Research problem:</b> autoscaler bereaksi terlambat, menambah pod di service yang tidak jenuh, dan menyamakan pod dengan kapasitas, padahal degradasi berasal dari satu service (<code>currencyservice</code>) yang pod tambahannya belum tentu menerima beban. Usulan: controller yang mendeteksi risiko SLO lebih awal, melokalisasi service bottleneck dari sinyal per pod, dan memverifikasi kapasitas efektif setelah scale-out.</li>
 </ul>
 </div>
 
@@ -165,61 +165,60 @@
 <h2 class="pb">Bagian 3 — Research problem</h2>
 
 <h3>3.1 Observasi yang mendasari</h3>
-<p>Dua hasil dari 29 run yang sama, dari laporan ini (Bagian 2) dan laporan 04 (analisis per service):</p>
+<p>Dari 29 run baseline (laporan ini dan laporan 04) dan 6 run verifikasi (laporan 05):</p>
 <ol>
-<li><b>Kapasitas reaktif datang terlambat.</b> Pada burst 4×, HPA CPU memberi pod tambahan pertama +28–35 detik dan kapasitas penuh +122–185 detik setelah burst mulai, sementara kegagalan sudah mulai +10–21 detik. Hasilnya 34–42% request gagal.</li>
-<li><b>Hambatannya ada di satu service, dan pod tambahan tidak sampai ke sana.</b> Dari 11 service, hanya <code>currencyservice</code> yang CPU-nya menyentuh limit (20 dari 21 run burst, pod tersibuk 0,95–1,23 dari limit). Saat S1 gagal 89–91%, CPU <code>frontend</code> hanya 0,31 dari limit. Pada S3 dan pre-scale, hanya 8–11 dari 20 pod <code>currencyservice</code> yang bekerja, dan pada 50 RPS pod tersibuk S2 (10 pod) dan S3 (20 pod) sama-sama 0,39 dari limit.</li>
-<li><b>Menambah pod menghilangkan kegagalan, bukan kejenuhan.</b> Pre-scale ke 67 pod memberi 0 request gagal, tetapi pod <code>currencyservice</code> tersibuk tetap di limit selama 65–94 detik dan p95 di atas 300 ms pada 26–58 dari 60 detik burst.</li>
+<li><b>Autoscaler bereaksi terlambat.</b> Pada burst 4×, HPA CPU memberi pod tambahan pertama +28–35 detik dan kapasitas penuh +122–185 detik setelah burst mulai, sementara kegagalan sudah mulai +10–21 detik. Hasilnya 34–42% request gagal. Padahal tanda bahaya sudah ada sebelum burst: pod <code>currencyservice</code> tersibuk sudah 0,97–1,01 dari limit pada beban normal 50 RPS.</li>
+<li><b>Autoscaler menambah pod di tempat yang salah.</b> HPA bekerja per service dengan rata-rata CPU, sehingga semua service ikut di-scale. Yang jenuh hanya <code>currencyservice</code> (20 dari 21 run burst); saat S1 gagal 89–91%, CPU <code>frontend</code> hanya 0,31 dari limit. Laporan 05 membuktikan hubungan sebabnya: hanya CPU <code>currencyservice</code> yang ditambah, dan kegagalan turun ke 0%.</li>
+<li><b>Autoscaler menganggap pod sama dengan kapasitas.</b> Pada S3, hanya 10 dari 20 pod <code>currencyservice</code> yang menerima beban, karena tiap <code>frontend</code> memegang satu koneksi gRPC yang menetap ke satu pod (laporan 05). Pod tanpa koneksi memakai 0,002 dari limit CPU. Pre-scale ke 67 pod menghilangkan kegagalan, tetapi pod tersibuk tetap di limit 65–94 detik dan p95 di atas 300 ms pada 26–58 dari 60 detik burst.</li>
 </ol>
 
 <h3>3.2 Research problem</h3>
-<p>Autoscaler dan pre-scale mengukur dan menambah kapasitas dalam satuan jumlah pod, untuk semua service. Pada eksperimen ini, performa saat burst ditentukan oleh satu service yang jenuh, dan kapasitas efektif service itu tidak naik sebanding dengan jumlah pod-nya karena replica tambahan tidak menerima beban. Akibatnya menambah pod, cepat atau lambat, hanya menghilangkan sebagian gejala, sementara biaya pod naik tanpa kapasitas efektif yang sebanding.</p>
+<p>Autoscaler pada aplikasi microservice mengambil keputusan per service, dari rata-rata resource, dan menyamakan jumlah pod dengan kapasitas. Saat burst, degradasi yang dirasakan pengguna (p95 dan error) berasal dari satu service yang jenuh, dan pod tambahan pada service itu belum tentu menerima beban. Akibatnya autoscaler bereaksi terlambat, menambah pod di service yang tidak membutuhkannya, dan menganggap masalah selesai padahal kapasitas efektif service bottleneck tidak bertambah. Mengubah setelan (limit, jumlah pod, ambang HPA) hanya memindahkan batas ini, karena autoscaler tetap tidak tahu service mana yang menyebabkan pelanggaran SLO dan apakah tindakannya berhasil.</p>
 
 <h3>3.3 Research question</h3>
 <div class="key">
-<p><b>Bagaimana mengarahkan penambahan kapasitas saat burst ke service yang menjadi bottleneck, dan memastikan replica tambahan pada service itu benar-benar menerima beban, sehingga request gagal tetap di bawah 1% dan p95 di bawah 300 ms dengan pod-detik lebih sedikit daripada pre-scale penuh ke 67 pod?</b></p>
+<p><b>Bagaimana mendeteksi risiko pelanggaran SLO saat burst lebih awal, menemukan service yang menjadi bottleneck dari sinyal per pod, dan memverifikasi bahwa kapasitas yang ditambahkan benar-benar menerima beban, sehingga request gagal tetap di bawah 1% dan p95 di bawah 300 ms dengan biaya resource lebih rendah daripada pre-scale penuh?</b></p>
 </div>
-<p>Dipecah menjadi tiga pertanyaan yang bisa diuji satu per satu:</p>
 <ul>
-<li><b>RQ1 (penyebab).</b> Apakah kejenuhan CPU <code>currencyservice</code> penyebab kegagalan dan kenaikan p95 saat burst, bukan sekadar berkorelasi?</li>
-<li><b>RQ2 (pembagian beban).</b> Apakah ketimpangan beban antar pod <code>currencyservice</code> disebabkan pembagian per koneksi gRPC, dan apakah pembagian per request membuat kapasitasnya naik sebanding dengan jumlah pod?</li>
-<li><b>RQ3 (strategi).</b> Apakah scaling yang hanya menargetkan service bottleneck, dengan sinyal kejenuhan pod tersibuk, memenuhi SLO dengan biaya lebih rendah daripada menambah pod di semua service?</li>
+<li><b>RQ1 (deteksi).</b> Sinyal apa yang memberi peringatan paling awal sebelum SLO dilanggar: laju kenaikan RPS di ingress, tren p95 dan error, atau kejenuhan pod tersibuk per service, dan berapa detik lebih awal dibanding HPA CPU?</li>
+<li><b>RQ2 (lokalisasi).</b> Apakah service bottleneck dapat ditentukan secara otomatis dari CPU pod tersibuk terhadap limit dan urutan waktu jenuh, tanpa metrik per hop?</li>
+<li><b>RQ3 (verifikasi kapasitas efektif).</b> Apakah memeriksa pod aktif terhadap total pod setelah scale-out, lalu menyeimbangkan ulang bila pod baru tidak menerima beban, menurunkan kegagalan dan p95 dibanding scale-out tanpa pemeriksaan itu?</li>
 </ul>
-<p>Termasuk kategori <i>application architecture</i>, <i>resource allocation</i>, dan <i>autoscaling</i> dalam daftar soal, dengan unsur <i>observability</i> (mengenali service yang jenuh dan pod yang tidak bekerja). Ia lahir dari data cluster kind yang sama, dengan harness dan metrik yang sama.</p>
+<p>Termasuk kategori <i>autoscaling</i>, <i>anomaly detection</i>, <i>observability</i>, dan <i>SLA/QoS management</i> dalam daftar soal. Pertanyaan bahwa <code>currencyservice</code> penyebabnya dan bahwa koneksi gRPC menentukan pembagian beban sudah dijawab di laporan 05; hasil itu menjadi dasar diagnosis, bukan kontribusi.</p>
 
-<h3>3.4 Usulan kontribusi</h3>
-<ol>
-<li><b>Ukuran kapasitas efektif per service:</b> CPU pod tersibuk terhadap limit dan rasio pod tersibuk terhadap rata-rata pod aktif, yang sudah dihitung oleh <code>analysis/saturation.py</code>, dipakai untuk menentukan service bottleneck dan menilai apakah replica-nya bekerja.</li>
-<li><b>Pembagian beban per request ke service bottleneck:</b> headless Service dengan client-side round robin di <code>frontend</code>, atau service mesh, supaya replica tambahan <code>currencyservice</code> ikut menerima beban.</li>
-<li><b>Scaling terarah:</b> pre-scale atau HPA hanya pada service bottleneck, dengan sinyal CPU pod tersibuk, dibandingkan dengan menambah pod di semua service.</li>
-</ol>
+<h3>3.4 Usulan kontribusi: controller scaling yang sadar bottleneck</h3>
+<p>Sebuah controller yang berjalan di samping cluster dan membaca Prometheus tiap beberapa detik, dengan lima langkah:</p>
+<table>
+<tr><th style="width:16%">Langkah</th><th>Isi</th><th style="width:30%">Dasar dari data</th></tr>
+<tr><td>1. Deteksi</td><td>Peringatan dari laju kenaikan RPS di ingress dan tren p95/error (SLO burn), digabung dengan sisa ruang CPU pod tersibuk per service.</td><td>Pod currency 0,97 dari limit sebelum burst; gagal mulai +9–21 detik.</td></tr>
+<tr><td>2. Lokalisasi</td><td>Service bottleneck = service dengan pod tersibuk paling dekat ke limit dan paling awal jenuh, bukan rata-rata CPU.</td><td>Hanya currency yang menyentuh limit di 20 dari 21 run.</td></tr>
+<tr><td>3. Estimasi</td><td>Kapasitas yang dibutuhkan dihitung dari model beban → CPU per service yang dipelajari dari step load.</td><td>Currency ≈ 0,0035–0,0037 core per RPS (0,18 core pada 50 RPS, 0,71 core pada 200 RPS).</td></tr>
+<tr><td>4. Aksi</td><td>Scale hanya service bottleneck sejumlah hasil estimasi.</td><td>Menambah pod di semua service tidak menambah kapasitas (S3 tidak melampaui S2).</td></tr>
+<tr><td>5. Verifikasi</td><td>Setelah pod baru Ready, cek pod aktif terhadap total dan rasio pod tersibuk terhadap rata-rata. Jika pod baru tidak menerima beban, picu penyeimbangan ulang koneksi (rotasi pod klien bertahap) alih-alih menambah pod lagi.</td><td>10 dari 20 pod menganggur karena koneksi menetap.</td></tr>
+</table>
+<p>Yang membedakannya dari HPA: sinyal gabungan sisi pengguna dan sisi resource, lokalisasi bottleneck lintas service, jumlah scale yang dihitung dari model, dan loop verifikasi kapasitas efektif. Kontribusinya ada pada mekanisme deteksi dan keputusan, bukan pada setelan infrastruktur.</p>
 
 <h3>3.5 Rancangan evaluasi</h3>
-<p>Memakai harness yang sudah ada: burst 4× dari L0 = 50 RPS (200 RPS selama 60 detik), 3 kali tiap sel atau lebih, urutan diacak, prosedur reset yang sama.</p>
+<p>Memakai harness yang sama: burst 4× dari L0 = 50 RPS (200 RPS selama 60 detik), mulai dari S1, 3 kali tiap sel, urutan diacak, prosedur reset yang sama. Semua sel dibandingkan langsung dengan baseline yang sudah ada, dengan grafik berdampingan.</p>
 <table>
-<tr><th style="width:12%">Sel</th><th>Yang diubah</th><th style="width:10%">Menjawab</th><th style="width:30%">Status</th></tr>
-<tr><td>Baseline</td><td>HPA CPU, mulai dari S1</td><td>—</td><td>Sudah ada: 34–42% gagal</td></tr>
-<tr><td>A</td><td>Pre-scale semua service ke S3 (67 pod)</td><td>—</td><td>Sudah ada: 0% gagal, p95 median 278–517 ms, pod <code>currencyservice</code> tersibuk di limit 65–94 detik</td></tr>
-<tr><td>B</td><td>S1, limit CPU <code>currencyservice</code> dinaikkan (200m → 1000m), service lain tetap</td><td>RQ1</td><td>Sudah (laporan 05): 0% gagal, p95 89–93 ms, 0 restart. RQ1 terjawab ya.</td></tr>
-<tr><td>C</td><td>S3 dengan pembagian beban per request ke <code>currencyservice</code></td><td>RQ2</td><td>Belum dijalankan</td></tr>
-<tr><td>D</td><td>S1, hanya replica <code>currencyservice</code> ditambah, dengan pembagian per request (C)</td><td>RQ3</td><td>Belum dijalankan</td></tr>
-<tr><td>E</td><td>D, dengan HPA <code>currencyservice</code> berbasis CPU pod tersibuk</td><td>RQ3</td><td>Belum dijalankan</td></tr>
+<tr><th style="width:22%">Sel</th><th>Isi</th><th style="width:12%">Menjawab</th><th style="width:26%">Status</th></tr>
+<tr><td>HPA CPU</td><td>Autoscaler standar, semua service</td><td>Pembanding</td><td>Sudah ada: 34–42% gagal</td></tr>
+<tr><td>Pre-scale 67 pod</td><td>Kapasitas penuh 60 detik sebelum burst</td><td>Pembanding</td><td>Sudah ada: 0% gagal, p95 median 278–517 ms</td></tr>
+<tr><td>Controller penuh</td><td>Langkah 1–5</td><td>RQ1–RQ3</td><td>Belum dijalankan</td></tr>
+<tr><td>Controller tanpa verifikasi</td><td>Langkah 1–4 (ablasi)</td><td>RQ3</td><td>Belum dijalankan</td></tr>
+<tr><td>Analisis offline</td><td>Waktu peringatan tiap sinyal dan ketepatan lokalisasi, dihitung ulang dari 35 run yang ada</td><td>RQ1, RQ2</td><td>Bisa tanpa run baru</td></tr>
 </table>
-<p>Ukuran: request gagal total, p95 saat burst, CPU pod <code>currencyservice</code> tersibuk terhadap limit dan lama di limit, rasio pod aktif terhadap total pod, rasio pod tersibuk terhadap rata-rata, restart, dan biaya (pod-detik).</p>
-<p>Kriteria:</p>
-<ul>
-<li><b>RQ1 terjawab ya</b> jika sel B menurunkan kegagalan S1 dari 89–91% ke di bawah 1% dan restart hilang, tanpa mengubah service lain.</li>
-<li><b>RQ2 terjawab ya</b> jika pada sel C hampir semua pod <code>currencyservice</code> bekerja dan pod tersibuk turun di bawah 0,39 dari limit pada 50 RPS.</li>
-<li><b>RQ3 terjawab ya</b> jika sel D atau E memenuhi gagal &lt; 1% dan p95 &lt; 300 ms dengan pod-detik lebih rendah dari sel A.</li>
-</ul>
+<p>Ukuran: request gagal total, p95 saat burst, waktu dari burst mulai sampai deteksi dan sampai p95 &lt; 300 ms stabil, service yang dipilih controller, pod aktif terhadap total pod, dan biaya resource (core-detik yang di-request, karena ukuran pod bisa berbeda antar sel).</p>
+<p>Kriteria berhasil: controller penuh memenuhi gagal &lt; 1% dan p95 &lt; 300 ms dengan core-detik lebih rendah daripada pre-scale 67 pod, mendeteksi lebih awal daripada HPA CPU, dan lebih baik daripada versi tanpa verifikasi.</p>
 
-<h3>3.6 Langkah verifikasi</h3>
-<p>Ketiga langkah di bawah sudah dijalankan pada fase 4 (6 run, laporan 05), dan ketiga dugaan terbukti.</p>
+<h3>3.6 Verifikasi yang sudah dilakukan</h3>
+<p>Fase 4 (6 run, laporan 05) menguji dasar diagnosis sebelum controller dibangun:</p>
 <ul>
-<li>Hitung koneksi aktif dari <code>frontend</code> ke tiap pod <code>currencyservice</code>, lalu restart semua pod <code>frontend</code> pada S3 dan bandingkan sebaran CPU sebelum dan sesudah.</li>
-<li>Kumpulkan event kubelet (<code>Unhealthy</code>, <code>Killing</code>) untuk memastikan restart <code>currencyservice</code> disebabkan liveness probe.</li>
-<li>Perbaiki query <code>CPU_THROTTLED</code> supaya throttling pada pod yang di limit ikut terukur.</li>
+<li>Menaikkan limit CPU <code>currencyservice</code> saja (200m → 1000m) menghapus kegagalan S1 (89–91% → 0%): <code>currencyservice</code> terbukti sebagai penyebab.</li>
+<li>Koneksi <code>frontend</code> ke tiap pod <code>currencyservice</code> dibaca dari conntrack: satu koneksi per <code>frontend</code>, menetap, dan pod tanpa koneksi menganggur.</li>
+<li>Event kubelet menunjukkan restart <code>currencyservice</code> disebabkan liveness probe yang timeout 1 detik.</li>
 </ul>
+<p>Menaikkan limit adalah uji penyebab, bukan solusi yang diusulkan.</p>
 
 <h2>Lampiran — alur untuk presentasi (10–12 slide)</h2>
 <table>
@@ -231,11 +230,11 @@
 <tr><td>5</td><td>Workload scenario</td><td>Step 10→200→10 RPS dan burst 50 → 200 RPS selama 60 detik</td></tr>
 <tr><td>6</td><td>Metrics dan data collection</td><td><code>workload.csv</code> + Prometheus → <code>combined.csv</code>, waktu pod dibuat dan Ready</td></tr>
 <tr><td>7</td><td>Experimental results</td><td>Gambar 2 dan tabel strategi</td></tr>
-<tr><td>8</td><td>Observed phenomenon</td><td>Gambar 1: kapasitas tiba setelah burst, kegagalan 24–31 detik. Laporan 04: <code>currencyservice</code> satu-satunya service di limit CPU, pod tambahan tidak menerima beban</td></tr>
-<tr><td>9</td><td>Research problem dan question</td><td>Bagian 3.2 dan 3.3</td></tr>
-<tr><td>10</td><td>Proposed contribution</td><td>Bagian 3.4</td></tr>
+<tr><td>8</td><td>Observed phenomenon</td><td>Gambar 1: kapasitas tiba setelah burst. Laporan 04 dan 05: <code>currencyservice</code> penyebab kegagalan, pod tambahan tidak menerima beban karena koneksi menetap</td></tr>
+<tr><td>9</td><td>Research problem dan question</td><td>Bagian 3.2 dan 3.3: tiga kelemahan autoscaler (terlambat, salah tempat, pod ≠ kapasitas)</td></tr>
+<tr><td>10</td><td>Proposed contribution</td><td>Bagian 3.4: controller deteksi → lokalisasi → estimasi → aksi → verifikasi</td></tr>
 <tr><td>11</td><td>Evaluation design</td><td>Bagian 3.5</td></tr>
-<tr><td>12</td><td>Expected contribution</td><td>Bukti kausal bottleneck (RQ1), kapasitas <code>currencyservice</code> yang naik sebanding dengan pod (RQ2), dan gagal &lt; 1% serta p95 &lt; 300 ms dengan pod-detik lebih rendah dari pre-scale penuh (RQ3)</td></tr>
+<tr><td>12</td><td>Expected contribution</td><td>Deteksi lebih awal dari HPA CPU, lokalisasi bottleneck otomatis, dan gagal &lt; 1% serta p95 &lt; 300 ms dengan core-detik lebih rendah dari pre-scale penuh</td></tr>
 </table>
 
 </body>

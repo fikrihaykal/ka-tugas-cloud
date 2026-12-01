@@ -124,19 +124,21 @@
 <div class="warn">
 <ul>
 <li><b>Jumlah run kecil.</b> Kontrol hanya 1 run dan S3 2 run. Hasil limit 1000m sangat jauh dari baseline (0% vs 89–91% pada 3 dari 3 run), sehingga selisihnya tidak bergantung pada variasi antar run.</li>
-<li><b>Limit 1000m adalah uji penyebab, bukan solusi yang dievaluasi.</b> Request CPU tetap 100m, sehingga pod boleh memakai CPU node yang tidak dijamin. Apakah right-sizing ini lebih murah dari pre-scale, dan apakah aman pada node yang penuh, adalah pertanyaan fase 5.</li>
+<li><b>Limit 1000m adalah uji penyebab, bukan solusi.</b> Request CPU tetap 100m, sehingga pod boleh memakai CPU node yang tidak dijamin. Hasil ini tidak diajukan sebagai perbaikan; solusi yang diusulkan ada di laporan 03, Bagian 3.4.</li>
 <li><b>Hanya halaman utama.</b> Sama seperti laporan sebelumnya, alur checkout tidak diuji.</li>
 <li><b>Hitungan event.</b> Kubernetes menggabungkan event berulang, sehingga jumlah <i>Killing</i> (2) lebih kecil dari restart yang tercatat (4). Waktu di tabel 5 adalah kemunculan terakhir.</li>
 <li><b>Mekanisme dari sisi jaringan.</b> Pembagian per koneksi diukur dari tabel NAT, bukan dari kode <code>frontend</code>. Data cukup untuk menunjukkan bahwa koneksi menetap dan menentukan beban, tetapi tidak menunjukkan apakah <code>frontend</code> bisa dikonfigurasi untuk membuka koneksi ke banyak pod.</li>
 </ul>
 </div>
 
-<h2>8. Artinya untuk fase 5 (solusi)</h2>
+<h2>8. Artinya untuk fase 5</h2>
+<p>Hasil ini adalah dasar diagnosis, bukan solusi. Menaikkan limit atau memasang service mesh hanya mengubah setelan; kontribusi yang diusulkan (laporan 03, Bagian 3.4) adalah controller yang mengambil keputusan dari data seperti di laporan ini:</p>
 <ul>
-<li><b>Kapasitas efektif currency bisa dinaikkan dengan dua cara yang kini terbukti relevan:</b> memberi CPU lebih per pod (right-sizing), atau membuat pod tambahan benar-benar menerima beban (pembagian per request, misalnya headless Service dengan client-side round robin, atau service mesh).</li>
-<li><b>Menambah pod tanpa mengubah pembagian beban tidak efektif</b>, karena pod baru hanya bekerja jika <code>frontend</code> kebetulan terhubung ke sana, dan <code>frontend</code> yang sudah ada tidak berpindah koneksi.</li>
-<li><b>Timeout liveness 1 detik membuat kejenuhan berubah menjadi kegagalan total</b>; menaikkan timeout probe adalah perbaikan kecil yang bisa diuji terpisah.</li>
-<li>Sel fase 5 dibandingkan dengan baseline yang sama (S1 baseline, HPA CPU, pre-scale, S3) memakai ukuran di tabel 2.</li>
+<li><b>Lokalisasi itu mungkin dari sinyal per pod.</b> CPU pod tersibuk terhadap limit membedakan <code>currencyservice</code> dari service lain dengan jelas, dan laporan ini membuktikan service itu memang penyebabnya. Controller bisa memakai sinyal yang sama tanpa metrik per hop.</li>
+<li><b>Scale-out harus diverifikasi.</b> Pod baru hanya bekerja jika ada klien yang terhubung ke sana, dan <code>frontend</code> yang sudah ada tidak berpindah koneksi. Pod aktif terhadap total pod adalah ukuran yang bisa dibaca controller setelah scale-out untuk memutuskan apakah perlu menyeimbangkan ulang koneksi.</li>
+<li><b>Kebutuhan kapasitas bisa diestimasi.</b> <code>currencyservice</code> memakai sekitar 0,0035–0,0037 core per RPS (0,18 core pada 50 RPS, 0,71 core pada 200 RPS), sehingga controller bisa menghitung berapa kapasitas yang dibutuhkan dari laju request, bukan menebak.</li>
+<li><b>Ada batas waktu untuk bertindak.</b> Pod yang di limit dimatikan liveness probe dalam hitungan puluhan detik (+84 detik pada run kontrol), sehingga deteksi yang terlambat tidak hanya menambah latency tetapi menghilangkan kapasitas.</li>
+<li>Controller dievaluasi dengan burst yang sama dan dibandingkan dengan baseline yang sama (HPA CPU, pre-scale), memakai ukuran di tabel 2.</li>
 </ul>
 
 </body>
