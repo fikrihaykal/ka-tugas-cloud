@@ -1,0 +1,5 @@
+started_utc=2026-12-12T16:52:05Z
+experiment_id=step-full-20261212T165205Z-r2
+profile=step
+workload=full
+target_url=http://online-boutique.127.0.0.1.sslip.io/

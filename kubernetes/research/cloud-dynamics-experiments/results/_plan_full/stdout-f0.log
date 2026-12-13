@@ -1,0 +1,83 @@
+2026-12-12 23:23:53  plan start smoke=False phases=f0 seed=20261102
+2026-12-12 23:23:54  === CELL f0-smoke-r1 {"phase": "f0", "setting": "S1", "rep": 1}
+deployment.apps/adservice scaled
+deployment.apps/cartservice scaled
+deployment.apps/checkoutservice scaled
+deployment.apps/currencyservice scaled
+deployment.apps/emailservice scaled
+deployment.apps/frontend scaled
+deployment.apps/paymentservice scaled
+deployment.apps/productcatalogservice scaled
+deployment.apps/recommendationservice scaled
+deployment.apps/redis-cart scaled
+deployment.apps/shippingservice scaled
+deployment "adservice" successfully rolled out
+deployment "cartservice" successfully rolled out
+deployment "checkoutservice" successfully rolled out
+deployment "currencyservice" successfully rolled out
+deployment "emailservice" successfully rolled out
+deployment "frontend" successfully rolled out
+deployment "paymentservice" successfully rolled out
+deployment "productcatalogservice" successfully rolled out
+deployment "recommendationservice" successfully rolled out
+deployment "redis-cart" successfully rolled out
+deployment "shippingservice" successfully rolled out
+2026-12-12 23:23:57  warm-up 120s at 1 sesi/s (full)
+2026-12-12 23:25:54    | Experiment ID : constant-full-20261212T162554Z-r1
+2026-12-12 23:25:54    | Profile       : constant
+2026-12-12 23:25:54    | Workload      : full
+2026-12-12 23:25:54    | Target        : http://online-boutique.127.0.0.1.sslip.io/
+2026-12-12 23:25:54    | Result        : /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/constant-full-20261212T162554Z-r1
+2026-12-12 23:25:54    | Target: http://online-boutique.127.0.0.1.sslip.io/
+2026-12-12 23:25:54    | OK: target is reachable.
+2026-12-12 23:25:54    | Warm-up: 30s at 1 RPS
+2026-12-12 23:26:23    | Measurement starts: 1797092783
+2026-12-12 23:28:19    | Measurement ends: 1797092899
+2026-12-12 23:28:20    | Cool-down: 15s
+2026-12-12 23:28:35    | Completed: constant-full-20261212T162554Z-r1
+2026-12-12 23:28:35    | Measurement window: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/constant-full-20261212T162554Z-r1/measurement-window.env
+Created: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/constant-full-20261212T162554Z-r1/combined.csv
+Metric directory: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/constant-full-20261212T162554Z-r1/metrics
+2026-12-12 23:28:54  cell f0-smoke-r1 -> constant-full-20261212T162554Z-r1
+2026-12-12 23:29:13  === CELL f0-probe-r1 {"phase": "f0", "setting": "S1", "rep": 1, "tier_s": 30, "levels": [1, 2, 4, 6, 8, 10, 15, 20, 30]}
+deployment.apps/adservice scaled
+deployment.apps/cartservice scaled
+deployment.apps/checkoutservice scaled
+deployment.apps/currencyservice scaled
+deployment.apps/emailservice scaled
+deployment.apps/frontend scaled
+deployment.apps/paymentservice scaled
+deployment.apps/productcatalogservice scaled
+deployment.apps/recommendationservice scaled
+deployment.apps/redis-cart scaled
+deployment.apps/shippingservice scaled
+deployment "adservice" successfully rolled out
+deployment "cartservice" successfully rolled out
+deployment "checkoutservice" successfully rolled out
+deployment "currencyservice" successfully rolled out
+deployment "emailservice" successfully rolled out
+deployment "frontend" successfully rolled out
+deployment "paymentservice" successfully rolled out
+deployment "productcatalogservice" successfully rolled out
+deployment "recommendationservice" successfully rolled out
+deployment "redis-cart" successfully rolled out
+deployment "shippingservice" successfully rolled out
+2026-12-12 23:29:17  warm-up 120s at 1 sesi/s (full)
+2026-12-12 23:31:14    | Experiment ID : step-full-20261212T163114Z-r1
+2026-12-12 23:31:14    | Profile       : step
+2026-12-12 23:31:14    | Workload      : full
+2026-12-12 23:31:14    | Target        : http://online-boutique.127.0.0.1.sslip.io/
+2026-12-12 23:31:14    | Result        : /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/step-full-20261212T163114Z-r1
+2026-12-12 23:31:14    | Target: http://online-boutique.127.0.0.1.sslip.io/
+2026-12-12 23:31:14    | OK: target is reachable.
+2026-12-12 23:31:14    | Warm-up: 30s at 1 RPS
+2026-12-12 23:31:43    | Measurement starts: 1797093103
+2026-12-12 23:36:05    | Measurement ends: 1797093365
+2026-12-12 23:36:05    | Cool-down: 15s
+2026-12-12 23:36:20    | Completed: step-full-20261212T163114Z-r1
+2026-12-12 23:36:20    | Measurement window: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/step-full-20261212T163114Z-r1/measurement-window.env
+Created: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/step-full-20261212T163114Z-r1/combined.csv
+Metric directory: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/step-full-20261212T163114Z-r1/metrics
+2026-12-12 23:36:40  cell f0-probe-r1 -> step-full-20261212T163114Z-r1
+2026-12-12 23:36:59  PHASE F0 done. probe capacity S1 = 20 sessions/s -> step levels [5, 10, 20, 40, 60, 40, 20, 10, 5]
+2026-12-12 23:36:59  ALL DONE. done=2 failed=0 summary=/home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/_plan_full/summary.csv

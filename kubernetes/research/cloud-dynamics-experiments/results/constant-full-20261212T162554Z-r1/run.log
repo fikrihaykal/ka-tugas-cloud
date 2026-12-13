@@ -1,0 +1,5 @@
+started_utc=2026-12-12T16:25:54Z
+experiment_id=constant-full-20261212T162554Z-r1
+profile=constant
+workload=full
+target_url=http://online-boutique.127.0.0.1.sslip.io/
