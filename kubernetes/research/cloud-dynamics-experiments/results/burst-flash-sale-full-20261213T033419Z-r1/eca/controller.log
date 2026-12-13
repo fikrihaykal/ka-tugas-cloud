@@ -1,0 +1,29 @@
+10:34:48 ECA start mode=full dry_run=False until=1797133488.0
+10:35:27 scale currencyservice {'replicas': 1, 'limit': 0.3} P=0.89 D=0.124
+10:35:33 scale productcatalogservice {'replicas': 1, 'limit': 0.3} P=0.85 D=0.120
+10:36:49 scale recommendationservice {'replicas': 1, 'limit': 0.3} P=0.95 D=0.133
+10:36:53 scale currencyservice {'replicas': 1, 'limit': 0.5} P=0.98 D=0.205
+10:36:53 scale productcatalogservice {'replicas': 1, 'limit': 0.4} P=0.88 D=0.186
+10:36:57 scale frontend {'replicas': 6, 'limit': 0.2} P=0.91 D=0.586
+10:36:59 scale recommendationservice {'replicas': 1, 'limit': 0.5} P=1.05 D=0.221
+10:37:04 scale productcatalogservice {'replicas': 1, 'limit': 0.6} P=0.97 D=0.273
+10:37:05 scale currencyservice {'replicas': 1, 'limit': 0.7} P=0.86 D=0.302
+10:37:06 scale cartservice {'replicas': 1, 'limit': 0.5} P=1.09 D=0.229
+10:37:10 scale recommendationservice {'replicas': 1, 'limit': 1.0} P=1.27 D=0.444
+10:37:14 scale productcatalogservice {'replicas': 2, 'limit': 0.9} P=1.33 D=0.558
+10:37:15 scale currencyservice {'replicas': 3, 'limit': 0.9} P=1.26 D=0.617
+10:37:29 scale frontend {'replicas': 9, 'limit': 0.3} P=1.94 D=1.316
+10:37:32 scale recommendationservice {'replicas': 4, 'limit': 1.0, 'client': ('frontend', 4)} P=1.00 D=0.875
+10:37:38 scale adservice {'replicas': 1, 'limit': 0.4} P=0.91 D=0.190
+10:37:44 scale productcatalogservice {'replicas': 2, 'limit': 1.0} P=0.96 D=0.604
+10:37:57 scale cartservice {'replicas': 1, 'limit': 0.7} P=0.95 D=0.333
+10:37:58 drain recommendationservice {'pod': 'recommendationservice-5fc7b79669-zmw2r', 'share': 0.736, 'model': 0.6} P=1.00 D=1.188
+10:38:13 drain recommendationservice {'pod': 'recommendationservice-5fc7b79669-zmw2r', 'share': 0.729, 'model': 0.6} P=0.42 D=0.401
+10:38:13 action failed: Error from server (NotFound): pods "recommendationservice-5fc7b79669-zmw2r" not found
+10:39:38 scale-down adservice {'replicas': 1, 'limit': 0.3} P=0.41 D=0.115
+10:44:11 scale-down cartservice {'replicas': 1, 'limit': 0.3} P=0.19 D=0.091
+10:44:21 scale-down frontend {'replicas': 5, 'limit': 0.2} P=0.20 D=0.364
+10:44:49 restore currencyservice -> {'replicas': 1, 'limit': 0.2}
+10:44:49 restore productcatalogservice -> {'replicas': 1, 'limit': 0.2}
+10:44:50 restore recommendationservice -> {'replicas': 1, 'limit': 0.2}
+10:44:50 ECA stop

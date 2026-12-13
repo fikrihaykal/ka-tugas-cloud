@@ -1,0 +1,66 @@
+2026-12-13 10:01:56  plan start smoke=False phases=e seed=20261102
+2026-12-13 10:01:57  === CELL es-eca-r1 {"phase": "e", "variant": "eca", "setting": "S1", "mult": 4, "L0": 15, "rep": 1, "burst_start": 120, "burst_s": 60}
+deployment.apps/adservice scaled
+deployment.apps/cartservice scaled
+deployment.apps/checkoutservice scaled
+deployment.apps/currencyservice scaled
+deployment.apps/emailservice scaled
+deployment.apps/frontend scaled
+deployment.apps/paymentservice scaled
+deployment.apps/productcatalogservice scaled
+deployment.apps/recommendationservice scaled
+deployment.apps/redis-cart scaled
+deployment.apps/shippingservice scaled
+deployment "adservice" successfully rolled out
+deployment "cartservice" successfully rolled out
+deployment "checkoutservice" successfully rolled out
+deployment "currencyservice" successfully rolled out
+deployment "emailservice" successfully rolled out
+deployment "frontend" successfully rolled out
+deployment "paymentservice" successfully rolled out
+deployment "productcatalogservice" successfully rolled out
+deployment "recommendationservice" successfully rolled out
+deployment "redis-cart" successfully rolled out
+deployment "shippingservice" successfully rolled out
+2026-12-13 10:02:00  warm-up 120s at 8 sesi/s (full)
+2026-12-13 10:03:56    | Experiment ID : burst-flash-sale-full-20261213T030356Z-r1
+2026-12-13 10:03:56    | Profile       : burst-flash-sale
+2026-12-13 10:03:56    | Workload      : full
+2026-12-13 10:03:56    | Target        : http://online-boutique.127.0.0.1.sslip.io/
+2026-12-13 10:03:56    | Result        : /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-full-20261213T030356Z-r1
+2026-12-13 10:03:56    | Target: http://online-boutique.127.0.0.1.sslip.io/
+2026-12-13 10:03:56    | OK: target is reachable.
+2026-12-13 10:03:56    | Warm-up: 30s at 1 RPS
+2026-12-13 10:04:25    | Measurement starts: 1797131065
+2026-12-13 10:14:05    | Measurement ends: 1797131645
+2026-12-13 10:14:05    | Cool-down: 15s
+2026-12-13 10:14:19    | Completed: burst-flash-sale-full-20261213T030356Z-r1
+2026-12-13 10:14:19    | Measurement window: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-full-20261213T030356Z-r1/measurement-window.env
+Created: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-full-20261213T030356Z-r1/combined.csv
+Metric directory: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-full-20261213T030356Z-r1/metrics
+2026-12-13 10:14:40  cell es-eca-r1 -> burst-flash-sale-full-20261213T030356Z-r1
+deployment.apps/adservice scaled
+deployment.apps/cartservice scaled
+deployment.apps/checkoutservice scaled
+deployment.apps/currencyservice scaled
+deployment.apps/emailservice scaled
+deployment.apps/frontend scaled
+deployment.apps/paymentservice scaled
+deployment.apps/productcatalogservice scaled
+deployment.apps/recommendationservice scaled
+deployment.apps/redis-cart scaled
+deployment.apps/shippingservice scaled
+deployment "adservice" successfully rolled out
+Waiting for deployment "cartservice" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "cartservice" rollout to finish: 1 old replicas are pending termination...
+deployment "cartservice" successfully rolled out
+deployment "checkoutservice" successfully rolled out
+deployment "currencyservice" successfully rolled out
+deployment "emailservice" successfully rolled out
+deployment "frontend" successfully rolled out
+deployment "paymentservice" successfully rolled out
+deployment "productcatalogservice" successfully rolled out
+deployment "recommendationservice" successfully rolled out
+deployment "redis-cart" successfully rolled out
+deployment "shippingservice" successfully rolled out
+2026-12-13 10:15:08  ALL DONE. done=34 failed=0 summary=/home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/_plan_full/summary.csv

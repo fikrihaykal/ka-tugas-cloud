@@ -32,7 +32,10 @@
     "f4-S1-control-r1": "burst-flash-sale-full-20261213T012119Z-r1",
     "f4-S1-rec1000m-r1": "burst-flash-sale-full-20261213T013505Z-r1",
     "f4-S1-rec1000m-r2": "burst-flash-sale-full-20261213T014836Z-r2",
-    "f4-S1-rec1000m-r3": "burst-flash-sale-full-20261213T020205Z-r3"
+    "f4-S1-rec1000m-r3": "burst-flash-sale-full-20261213T020205Z-r3",
+    "es-eca-r1": "burst-flash-sale-full-20261213T030356Z-r1",
+    "es2-eca-r1": "burst-flash-sale-full-20261213T031734Z-r1",
+    "es3-eca-r1": "burst-flash-sale-full-20261213T033419Z-r1"
   },
   "times": {
     "f0-smoke-r1": [
@@ -166,6 +169,18 @@
     "f4-S1-rec1000m-r3": [
       1797127201.6718733,
       1797127976.4654531
+    ],
+    "es-eca-r1": [
+      1797130917.1393573,
+      1797131680.3344283
+    ],
+    "es2-eca-r1": [
+      1797131735.8272533,
+      1797132495.0551274
+    ],
+    "es3-eca-r1": [
+      1797132740.090847,
+      1797133502.3327303
     ]
   },
   "probe_capacity": 20,

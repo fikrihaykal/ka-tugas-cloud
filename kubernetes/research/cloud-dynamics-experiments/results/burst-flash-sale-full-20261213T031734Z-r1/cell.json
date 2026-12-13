@@ -1,0 +1,11 @@
+{
+  "cell": "es2-eca-r1",
+  "phase": "e",
+  "variant": "eca",
+  "setting": "S1",
+  "mult": 4,
+  "L0": 15,
+  "rep": 1,
+  "burst_start": 120,
+  "burst_s": 60
+}

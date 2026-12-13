@@ -1,8 +1,8 @@
 # Progres run (full)
 
-Diperbarui: 2026-12-13 09:12:56
+Diperbarui: 2026-12-13 10:45:02
 
-- Selesai: **33/33** (100%)
+- Selesai: **36/33** (109%)
 - Gagal (akan diulang): 0
 - Rata-rata durasi per run: 12.7 menit
 - Semua run selesai
@@ -45,3 +45,6 @@ Diperbarui: 2026-12-13 09:12:56
 | 31 | `f4-S1-rec1000m-r1` | `burst-flash-sale-full-20261213T013505Z-r1` | 13.3 m | gagal saat burst 1.5%, p95 median burst 1942 ms |
 | 32 | `f4-S1-rec1000m-r2` | `burst-flash-sale-full-20261213T014836Z-r2` | 13.0 m | gagal saat burst 13.5%, p95 median burst 5022 ms |
 | 33 | `f4-S1-rec1000m-r3` | `burst-flash-sale-full-20261213T020205Z-r3` | 12.9 m | gagal saat burst 11.6%, p95 median burst 4942 ms |
+| 34 | `es-eca-r1` | `burst-flash-sale-full-20261213T030356Z-r1` | 12.7 m | gagal saat burst 14.7%, p95 median burst 3399 ms |
+| 35 | `es2-eca-r1` | `burst-flash-sale-full-20261213T031734Z-r1` | 12.7 m | gagal saat burst 27.6%, p95 median burst 2050 ms |
+| 36 | `es3-eca-r1` | `burst-flash-sale-full-20261213T033419Z-r1` | 12.7 m | gagal saat burst 1.4%, p95 median burst 183 ms |

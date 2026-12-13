@@ -34,7 +34,8 @@
     "p4-S1-cur1000m-r1": "burst-flash-sale-20261130T235334Z-r1",
     "p4-S1-cur1000m-r2": "burst-flash-sale-20261201T000633Z-r2",
     "p4-S1-cur1000m-r3": "burst-flash-sale-20261201T001932Z-r3",
-    "p4-S3-conn-r1": "burst-flash-sale-20261201T003306Z-r1"
+    "p4-S3-conn-r1": "burst-flash-sale-20261201T003306Z-r1",
+    "es4-eca-r1": "burst-flash-sale-20261213T034809Z-r1"
   },
   "capacity": {
     "S1": {
@@ -69,5 +70,11 @@
     }
   },
   "L0": 50,
-  "target_setting": "S3"
+  "target_setting": "S3",
+  "times": {
+    "es4-eca-r1": [
+      1797133570.012628,
+      1797134324.2480662
+    ]
+  }
 }

@@ -1,0 +1,64 @@
+2026-12-13 10:32:18  plan start smoke=False phases=e seed=20261102
+2026-12-13 10:32:20  === CELL es3-eca-r1 {"phase": "e", "variant": "eca", "setting": "S1", "mult": 4, "L0": 15, "rep": 1, "burst_start": 120, "burst_s": 60}
+deployment.apps/adservice scaled
+deployment.apps/cartservice scaled
+deployment.apps/checkoutservice scaled
+deployment.apps/currencyservice scaled
+deployment.apps/emailservice scaled
+deployment.apps/frontend scaled
+deployment.apps/paymentservice scaled
+deployment.apps/productcatalogservice scaled
+deployment.apps/recommendationservice scaled
+deployment.apps/redis-cart scaled
+deployment.apps/shippingservice scaled
+deployment "adservice" successfully rolled out
+deployment "cartservice" successfully rolled out
+deployment "checkoutservice" successfully rolled out
+deployment "currencyservice" successfully rolled out
+deployment "emailservice" successfully rolled out
+deployment "frontend" successfully rolled out
+deployment "paymentservice" successfully rolled out
+deployment "productcatalogservice" successfully rolled out
+deployment "recommendationservice" successfully rolled out
+deployment "redis-cart" successfully rolled out
+deployment "shippingservice" successfully rolled out
+2026-12-13 10:32:23  warm-up 120s at 8 sesi/s (full)
+2026-12-13 10:34:19    | Experiment ID : burst-flash-sale-full-20261213T033419Z-r1
+2026-12-13 10:34:19    | Profile       : burst-flash-sale
+2026-12-13 10:34:19    | Workload      : full
+2026-12-13 10:34:19    | Target        : http://online-boutique.127.0.0.1.sslip.io/
+2026-12-13 10:34:19    | Result        : /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-full-20261213T033419Z-r1
+2026-12-13 10:34:19    | Target: http://online-boutique.127.0.0.1.sslip.io/
+2026-12-13 10:34:18    | OK: target is reachable.
+2026-12-13 10:34:18    | Warm-up: 30s at 1 RPS
+2026-12-13 10:34:48    | Measurement starts: 1797132888
+2026-12-13 10:44:27    | Measurement ends: 1797133467
+2026-12-13 10:44:27    | Cool-down: 15s
+2026-12-13 10:44:41    | Completed: burst-flash-sale-full-20261213T033419Z-r1
+2026-12-13 10:44:41    | Measurement window: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-full-20261213T033419Z-r1/measurement-window.env
+Created: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-full-20261213T033419Z-r1/combined.csv
+Metric directory: /home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/burst-flash-sale-full-20261213T033419Z-r1/metrics
+2026-12-13 10:45:02  cell es3-eca-r1 -> burst-flash-sale-full-20261213T033419Z-r1
+deployment.apps/adservice scaled
+deployment.apps/cartservice scaled
+deployment.apps/checkoutservice scaled
+deployment.apps/currencyservice scaled
+deployment.apps/emailservice scaled
+deployment.apps/frontend scaled
+deployment.apps/paymentservice scaled
+deployment.apps/productcatalogservice scaled
+deployment.apps/recommendationservice scaled
+deployment.apps/redis-cart scaled
+deployment.apps/shippingservice scaled
+deployment "adservice" successfully rolled out
+deployment "cartservice" successfully rolled out
+deployment "checkoutservice" successfully rolled out
+deployment "currencyservice" successfully rolled out
+deployment "emailservice" successfully rolled out
+deployment "frontend" successfully rolled out
+deployment "paymentservice" successfully rolled out
+deployment "productcatalogservice" successfully rolled out
+deployment "recommendationservice" successfully rolled out
+deployment "redis-cart" successfully rolled out
+deployment "shippingservice" successfully rolled out
+2026-12-13 10:45:25  ALL DONE. done=36 failed=0 summary=/home/fikri/project/ka-tugas-cloud/kubernetes/research/cloud-dynamics-experiments/results/_plan_full/summary.csv
