@@ -1,0 +1,204 @@
+<!-- Versi ringkas laporan v2: isi sama dengan report_body_v2.html, hanya poin utama, gambar dan kesimpulan. -->
+
+<section class="cover">
+  <div class="hero"><div class="glow"></div>
+    <svg viewBox="0 0 480 300" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="gc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".96"/><stop offset="1" stop-color="#dfeafc" stop-opacity=".88"/></linearGradient>
+        <linearGradient id="gb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fa9f3"/><stop offset="1" stop-color="#2560d6"/></linearGradient>
+        <filter id="sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#1d4fb8" flood-opacity=".28"/></filter>
+      </defs>
+      <g transform="rotate(-6 240 150)" filter="url(#sh)"><rect x="70" y="30" width="340" height="220" rx="26" fill="url(#gb)"/></g>
+      <g transform="rotate(4 240 160)" filter="url(#sh)">
+        <rect x="95" y="58" width="300" height="196" rx="24" fill="url(#gc)"/>
+        <polyline points="125,200 160,196 190,190 215,120 240,96 265,100 290,170 320,186 360,190" fill="none" stroke="#2f6fe4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="205" y="80" width="64" height="150" rx="10" fill="#2f6fe4" opacity=".1"/>
+        <g font-family="Space Grotesk" font-weight="600" fill="#0b1033"><text x="125" y="98" font-size="26">116 run</text></g>
+        <g font-family="Inter" font-size="11" fill="#3d4257"><text x="125" y="116">homepage dan full</text><text x="215" y="242">burst 60 s</text></g>
+      </g>
+    </svg>
+  </div>
+  <div class="cover-body">
+    <div class="mark"></div>
+    <h1>Laporan Analisis v2 Lite<br>Cloud Experimental Environment</h1>
+    <p class="lead">Versi ringkas laporan analisis v2: environment, fenomena beserta buktinya, research problem, ECA-Scaler dan hasil evaluasinya, dalam bentuk poin utama, gambar dan kesimpulan. Rincian tabel dan perhitungan berada pada laporan lengkap.</p>
+    <div class="meta"><span>Online Boutique di kind</span><span>64 run analisis + 4 run f4 + 52 run evaluasi</span><span>Fikri Haykal</span></div>
+  </div>
+</section>
+
+<section>
+  <p class="kicker">Ringkasan</p>
+  <h1>Ringkasan</h1>
+  <div class="card key"><p style="margin:0"><b>Fenomena.</b> Saat burst 4×, kapasitas toko dibatasi oleh satu service yang CPU-nya tertahan di limit. Service tersebut gagal menjawab health check lalu di-restart sehingga halaman yang memanggilnya gagal total, letaknya berpindah mengikuti pola beban (currency pada homepage, recommendation pada full), dan pod tambahan tidak menolong karena koneksi gRPC yang menetap serta autoscaler menambah pod di service yang salah.</p></div>
+  <div class="grid g4" style="margin:4mm 0">
+    <div class="tile"><div class="t">Homepage, gagal S1</div><div class="num">{{s1_fail}}</div><div class="d">15 pod, burst 200 RPS, bottleneck currency</div></div>
+    <div class="tile"><div class="t">Full, gagal S3</div><div class="num">{{f_s3_fail}}</div><div class="d">67 pod, kapasitas tetap 20 sesi/s</div></div>
+    <div class="tile"><div class="t">ECA homepage</div><div class="num">0%</div><div class="d">p95 98 ms, satu-satunya strategi dinamis yang memenuhi SLA</div></div>
+    <div class="tile"><div class="t">ECA full</div><div class="num">2,9%</div><div class="d">dari 7–9% (HPA, pre-scale), biaya 47% lebih rendah dari statis 1000m</div></div>
+  </div>
+  <ul>
+    <li><b>Environment.</b> Online Boutique (11 service, gRPC) di kind 1 control-plane + 3 worker, Prometheus, workload generator per detik. Dua skenario: homepage (halaman utama saja) dan full (sesi belanja sampai checkout).</li>
+    <li><b>Penelusuran.</b> Delapan langkah dari gejala sampai mekanisme, dengan intervensi satu variabel: limit currency 1000m menghilangkan gagal homepage (89% → 0%), limit recommendation 1000m menghilangkan gagal halaman produk, keranjang dan checkout pada full.</li>
+    <li><b>Solusi.</b> ECA-Scaler memilih service bottleneck dari laju request × biaya per request dibagi kapasitas efektif, lalu memilih aksi termurah (paling sering menaikkan limit lewat in-place resize).</li>
+    <li><b>Hasil.</b> Lebih baik secara signifikan dari HPA pada kedua skenario (p ≤ 0,036), lebih cepat dan lebih murah dari pre-scale, setara statis 1000m pada homepage dengan biaya 42–47% lebih rendah. Gagal 2,9% yang tersisa pada full berasal dari keterlambatan metrik dan pengurasan pod.</li>
+  </ul>
+</section>
+
+<!-- ================= BAGIAN 1 ================= -->
+<section class="part">
+  <p class="kicker">Bagian 1</p>
+  <h1>Environment dan dataset</h1>
+  <p class="lead">Komponen, aplikasi, setting, skenario dan data yang dihasilkan.</p>
+  <p class="cap"><b>Tabel 1.1</b> Komponen Cloud Experimental Environment</p>
+  {{T_ENV}}
+  {{FIG_ARCH}}
+  <p class="cap"><b>Tabel 1.2</b> Jumlah replica per service untuk setiap setting</p>
+  {{T_REP}}
+  <ul>
+    <li><b>Strategi:</b> S1, S2 dan S3 statis, HPA CPU (min S1, max S3), pre-scale ke S3 60 detik (PS60) dan 180 detik (PS180) sebelum burst.</li>
+    <li><b>Beban:</b> step load untuk mencari kapasitas, lalu burst 4× selama 60 detik, yaitu 50 → 200 RPS (homepage) dan 15 → 60 sesi/s (full).</li>
+    <li><b>Metrik:</b> generator per detik (gagal, p95, sukses, per langkah sesi), Prometheus scrape 30 detik (CPU, memory, jaringan, restart, pod Ready per pod), event kubelet dan snapshot conntrack.</li>
+    <li><b>SLA:</b> gagal &lt; 1% dan p95 &lt; 300 ms (homepage, satu halaman ringan) atau &lt; 1000 ms (full, sesi beberapa langkah).</li>
+    <li><b>Dataset:</b> 35 run homepage, 29 run full, 4 run f4 dan 52 run evaluasi ECA. Setiap run disimpan per folder: <code>workload.csv</code>, <code>workload_endpoint.csv</code>, <code>metrics/*.csv</code>, event, <code>cell.json</code>, serta log ECA.</li>
+  </ul>
+</section>
+
+<!-- ================= BAGIAN 2 ================= -->
+<section class="part">
+  <p class="kicker">Bagian 2</p>
+  <h1>Fenomena dan bukti</h1>
+  <p class="lead">Delapan langkah penelusuran, dari gejala di sisi pengguna sampai mekanisme kegagalan.</p>
+
+  <h2>Langkah 1. Gejala: pod lebih banyak tidak sama dengan kapasitas</h2>
+  <figure><img src="figures/03-strategi-burst.png"><figcaption><b>Gambar 2.1</b> Homepage: gagal dan p95 saat burst. Satu titik per run, garis hitam adalah median.</figcaption></figure>
+  <figure><img src="figures/03-strategi-burst-full.png"><figcaption><b>Gambar 2.2</b> Full: gagal dan p95 saat burst.</figcaption></figure>
+  <ul>
+    <li>Homepage: S1 gagal {{s1_fail}}, HPA CPU {{hpa_fail}}. S3 dengan 67 pod tidak gagal tetapi p95 sekitar 580 ms.</li>
+    <li>Full: tidak ada kelompok yang bebas gagal. S1 {{f_s1_fail}}, S3 {{f_s3_fail}}.</li>
+    <li>Pada full, kegagalan hanya terjadi pada halaman produk, keranjang dan checkout. Satu-satunya service yang dipanggil ketiga halaman tersebut tetapi tidak oleh halaman utama adalah recommendation.</li>
+  </ul>
+  <figure><img src="figures/06-endpoint-burst-full.png"><figcaption><b>Gambar 2.3</b> Full: gagal dan p95 per langkah sesi saat burst, median antar run.</figcaption></figure>
+
+  <h2>Langkah 2–3. Bukan platform, melainkan CPU satu service</h2>
+  <ul>
+    <li>CPU semua pod aplikasi paling tinggi sekitar 3 dari 12 core host, ingress hanya sebagian kecil satu core.</li>
+    <li>Homepage: hanya currency yang CPU pod tersibuknya di limit, pada {{cur_runs_sat}} dari {{cur_runs}} run. Full: recommendation (selalu 1 pod) dan currency di sekitar limit.</li>
+    <li>Memory tertinggi {{f_mem_max}} dari limit dan jaringan jauh dari batas. Restart hanya terjadi pada currency (homepage) dan recommendation (full).</li>
+  </ul>
+  <figure><img src="figures/04-heatmap-saturasi.png"><figcaption><b>Gambar 2.4</b> Homepage: CPU pod tersibuk / limit per service, median antar run.</figcaption></figure>
+  <figure><img src="figures/04-heatmap-saturasi-full.png"><figcaption><b>Gambar 2.5</b> Full: CPU pod tersibuk / limit per service, median antar run.</figcaption></figure>
+  <figure><img src="figures/07-cpu-core.png"><figcaption><b>Gambar 2.6</b> CPU total per service (core). Recommendation selalu berhenti di limit satu pod (200m), sedangkan currency naik ketika pod-nya ditambah.</figcaption></figure>
+
+  <h2>Langkah 4–5. Jenuh lebih dulu, dan titik kapasitas sama dengan titik jenuh</h2>
+  <ul>
+    <li>Currency pada S1 sudah di limit sebelum burst, gagal menyusul +8 sampai +11 detik.</li>
+    <li>Pada full, kegagalan datang dalam gelombang sekitar 5 detik, bersamaan dengan restart recommendation.</li>
+    <li>Step load: kapasitas homepage 50, 200 dan 150 RPS (S1, S2, S3), sedangkan full tetap 20 sesi/s untuk ketiganya. p95 naik saat pod bottleneck mencapai 0,9–1,0 dari limit.</li>
+  </ul>
+  <figure><img src="figures/06-recommendation-timeline-full.png"><figcaption><b>Gambar 2.7</b> Full, S3 run 1: CPU recommendation dan currency (atas) serta gagal per langkah sesi (bawah).</figcaption></figure>
+  <figure><img src="figures/04-step-p95-currency-full.png"><figcaption><b>Gambar 2.8</b> Step load full: p95 per tahap (kiri) dan CPU pod recommendation tersibuk / limit (kanan).</figcaption></figure>
+
+  <h2>Langkah 6. Koneksi gRPC menetap membuat setengah pod menganggur</h2>
+  <ul>
+    <li>Hanya sekitar 10 dari 20 pod currency pada S3 yang bekerja, pada kedua skenario.</li>
+    <li>Setiap pod <code>frontend</code> memegang tepat satu koneksi HTTP/2 ke currency, dan kube-proxy hanya memilih pod saat koneksi dibuat. Pod tanpa koneksi hampir tidak memakai CPU (korelasi koneksi dan CPU 0,96).</li>
+  </ul>
+  <figure class="diagram">{{FIG_CONN}}<figcaption><b>Gambar 2.9</b> Koneksi frontend ke currencyservice pada run S3 dari snapshot conntrack. Angka di kanan adalah CPU pod / limit.</figcaption></figure>
+
+  <h2>Langkah 7. Bukti sebab-akibat dan mekanisme</h2>
+  <ul>
+    <li><b>Homepage (fase 4):</b> hanya limit currency 200m → 1000m, gagal turun dari 89% menjadi 0% pada 3 dari 3 run, p95 sekitar 90 ms.</li>
+    <li><b>Full (fase f4):</b> hanya limit recommendation 200m → 1000m, halaman produk, keranjang dan checkout menjadi 0% gagal pada 3 dari 3 run, tetapi kegagalan berpindah ke halaman yang memanggil currency.</li>
+    <li><b>Mekanisme:</b> service jenuh tidak menjawab health check gRPC dalam 1 detik, dikeluarkan dari endpoint lalu di-restart. Pada service 1 pod, kapasitasnya hilang total.</li>
+  </ul>
+  <figure><img src="figures/05-timeline-limit.png"><figcaption><b>Gambar 2.10</b> Homepage: S1 baseline dibanding S1 dengan limit currency 1000m. Atas: CPU currency. Bawah: gagal per detik.</figcaption></figure>
+
+  <h2>Langkah 8. Autoscaler terlambat dan salah tempat</h2>
+  <ul>
+    <li>Homepage: HPA mendeteksi dalam +2 sampai +17 detik, tetapi pod pertama Ready +28 sampai +35 detik, sedangkan gagal sudah mulai +10 sampai +21 detik.</li>
+    <li>Full: HPA dan pre-scale tidak pernah menyentuh recommendation karena service tersebut 1 pod pada S1 maupun S3.</li>
+  </ul>
+  <figure><img src="figures/03-waktu-scale-out.png"><figcaption><b>Gambar 2.11</b> Homepage: pod Ready (kiri) dan gagal per detik pada run HPA (kanan).</figcaption></figure>
+
+  <h2>Kesimpulan Bagian 2</h2>
+  <ol>
+    <li><b>Kapasitas dibatasi oleh satu service, dan letaknya berpindah mengikuti pola beban.</b></li>
+    <li><b>Kejenuhan berubah menjadi kegagalan total</b> karena health check dengan timeout 1 detik.</li>
+    <li><b>Pod tambahan tidak sama dengan kapasitas tambahan</b> karena koneksi gRPC yang menetap.</li>
+    <li><b>Autoscaler menambah pod di tempat dan waktu yang salah.</b></li>
+  </ol>
+  <p>Hal ini penting di cloud karena elastisitas memiliki waktu tunda, biaya dihitung per pod padahal pod yang dibayar belum tentu bekerja, dan metrik rata-rata per service menyembunyikan satu pod yang penuh.</p>
+</section>
+
+<!-- ================= BAGIAN 3 ================= -->
+<section class="part">
+  <p class="kicker">Bagian 3</p>
+  <h1>Research problem, solusi dan evaluasi</h1>
+  <p class="lead">Rumusan masalah, ECA-Scaler, dan hasil 52 run evaluasi.</p>
+
+  <h2>3.1 Research problem dan research question</h2>
+  <div class="card key"><p style="margin:0">Autoscaler mengambil keputusan per service dari rata-rata CPU, pada daftar service yang ditentukan di awal, dan menyamakan jumlah pod dengan kapasitas. Saat burst, service bottleneck berpindah mengikuti pola beban, CPU-nya tertahan di limit sehingga kebutuhannya tidak terlihat, dan pod tambahannya belum tentu menerima beban.</p></div>
+  <ol>
+    <li><b>RQ1 lokalisasi:</b> dapatkah service bottleneck ditemukan otomatis tanpa metrik per hop, dan tetap benar saat pola beban berpindah?</li>
+    <li><b>RQ2 pemilihan aksi:</b> apakah memilih aksi termurah (naikkan limit, tambah pod server, tambah pod klien) lebih baik dari hanya menambah pod?</li>
+    <li><b>RQ3 verifikasi:</b> apakah menguras pod yang menanggung beban berlebih setelah scale-out memberi hasil lebih baik?</li>
+  </ol>
+
+  <h2>3.2 ECA-Scaler</h2>
+  <div class="flow flow5">
+    <div><b>1 Estimasi</b>D = ĉ · λ</div>
+    <div><b>2 Lokalisasi</b>P = D / E</div>
+    <div class="dark"><b>3 Aksi</b>limit / pod termurah</div>
+    <div><b>4 Verifikasi</b>kuras pod terpanas</div>
+    <div class="amber"><b>Scale-down</b>kembali ke awal</div>
+  </div>
+  <ul>
+    <li><b>Estimasi:</b> biaya CPU per request ingress (ĉ) dipelajari online saat service tidak jenuh, dikali laju request (λ). Pada f4, estimasi recommendation 0,40 core dan terukur 0,37–0,47 core.</li>
+    <li><b>Kapasitas efektif:</b> E = limit × 0,7 / bagian beban pod tersibuk, bukan jumlah pod. Semua service dengan P &gt; 0,85 ditangani, restart memaksa P ≥ 1.</li>
+    <li><b>Aksi:</b> model koneksi acak (k klien ke n pod) menentukan aksi termurah. Kenaikan limit memakai in-place resize tanpa restart pod.</li>
+    <li><b>Bukti offline:</b> replay pada 48 run lama benar 27/27 (homepage) dan 21/21 (full).</li>
+  </ul>
+
+  <h2>3.3 Hasil evaluasi</h2>
+  <p>Setiap kelompok baru dijalankan 5 kali per skenario (baseline lama 3 kali), dimulai dari S1 dengan burst yang sama.</p>
+  <div class="tblk"><p class="cap"><b>Tabel 3.1</b> Hasil SLA saat burst (median antar run, rentang dalam kurung). Detik OK = detik burst yang memenuhi SLA dari 60</p>
+  <table class="dense keep"><thead><tr><th rowspan="2">Kelompok</th><th colspan="3">Homepage (p95 &lt; 300 ms)</th><th colspan="3">Full (p95 &lt; 1000 ms)</th><th rowspan="2" class="n">Biaya full (core-s)</th></tr>
+  <tr><th class="n">Gagal (%)</th><th class="n">p95 (ms)</th><th class="n">Detik OK</th><th class="n">Gagal (%)</th><th class="n">p95 (ms)</th><th class="n">Detik OK</th></tr></thead><tbody>
+    <tr><td>S1</td><td class="n">89,5</td><td class="n">5.045</td><td class="n">2</td><td class="n">9,1</td><td class="n">3.227</td><td class="n">4</td><td class="n">389</td></tr>
+    <tr><td>HPA CPU</td><td class="n">37,6</td><td class="n">3.148</td><td class="n">9</td><td class="n">7,0</td><td class="n">2.745</td><td class="n">8</td><td class="n">879</td></tr>
+    <tr><td>HPA semua service</td><td class="n">61,7</td><td class="n">5.024</td><td class="n">1</td><td class="n">14,6</td><td class="n">5.024</td><td class="n">4</td><td class="n">1.112</td></tr>
+    <tr><td>Pre-scale 60 s</td><td class="n">0</td><td class="n">306</td><td class="n">27</td><td class="n">7,9</td><td class="n">2.753</td><td class="n">17</td><td class="n">1.821</td></tr>
+    <tr><td>Statis 1000m</td><td class="n">0</td><td class="n">37</td><td class="n">53</td><td class="n">0</td><td class="n">1.255</td><td class="n">14</td><td class="n">1.780</td></tr>
+    <tr><td>ECA horizontal</td><td class="n">7,8</td><td class="n">3.235</td><td class="n">1</td><td class="n">9,2</td><td class="n">2.967</td><td class="n">3</td><td class="n">1.306</td></tr>
+    <tr><td>ECA tanpa verifikasi</td><td class="n">0</td><td class="n">98</td><td class="n">51</td><td class="n">1,3</td><td class="n">1.718</td><td class="n">6</td><td class="n">1.278</td></tr>
+    <tr><td><b>ECA-Scaler</b></td><td class="n"><b>0</b></td><td class="n"><b>98</b></td><td class="n"><b>50</b></td><td class="n"><b>2,9</b></td><td class="n"><b>788</b></td><td class="n"><b>34</b></td><td class="n"><b>939</b></td></tr>
+  </tbody></table></div>
+  <figure><img src="figures/08-eca-gagal-p95.png"><figcaption><b>Gambar 3.1</b> Gagal dan p95 saat burst per kelompok, satu titik per run. Kolom hijau adalah ECA-Scaler.</figcaption></figure>
+  <figure><img src="figures/08-eca-biaya-slo.png"><figcaption><b>Gambar 3.2</b> Biaya limit CPU terhadap detik burst yang memenuhi SLA, satu titik per run. Kiri atas adalah yang terbaik.</figcaption></figure>
+  <ul>
+    <li><b>Dibanding HPA CPU dan HPA semua service:</b> gagal dan p95 lebih rendah secara signifikan pada kedua skenario (Mann–Whitney, p ≤ 0,036).</li>
+    <li><b>Dibanding pre-scale:</b> p95 dan biaya lebih rendah secara signifikan pada kedua skenario, gagal lebih rendah pada full (p = 0,018).</li>
+    <li><b>Dibanding statis 1000m:</b> SLA homepage sama-sama terpenuhi, biaya 42% (homepage) dan 47% (full) lebih rendah (p = 0,004). Pada full, statis 1000m tetap 0% gagal.</li>
+  </ul>
+  <figure><img src="figures/08-eca-timeline-full.png"><figcaption><b>Gambar 3.3</b> Run ECA-Scaler full dengan gagal median (2,9%): request per detik, p95 per detik, dan kapasitas yang diberikan.</figcaption></figure>
+
+  <h2>3.4 Jawaban research question</h2>
+  <div class="tblk"><table class="dense keep"><thead><tr><th style="width:22%">RQ</th><th>Hasil</th><th style="width:14%">Status</th></tr></thead><tbody>
+    <tr><td>RQ1 lokalisasi</td><td>Recommendation ditemukan pada 5 dari 5 run full dengan controller dan parameter yang sama. Aksi pertama +1,5 sampai +8,2 detik, sebelum gagal pertama (+13 sampai +22 detik)</td><td><span class="chip yes">Terjawab</span></td></tr>
+    <tr><td>RQ2 pemilihan aksi</td><td>Tanpa kenaikan limit (ECA horizontal) gagal 7,8% dan 9,2%, berbeda signifikan (p ≤ 0,036)</td><td><span class="chip yes">Terjawab</span></td></tr>
+    <tr><td>RQ3 verifikasi</td><td>Tidak berbeda signifikan dari ECA tanpa verifikasi (p ≥ 0,27). Pengurasan memutus 20–60 request setiap kali</td><td><span class="chip no">Negatif</span></td></tr>
+  </tbody></table></div>
+
+  <h2>Kesimpulan</h2>
+  <ol>
+    <li>Menaikkan kapasitas service bottleneck yang tepat lebih efektif daripada menambah pod di semua service. ECA-Scaler memenuhi SLA homepage dan menurunkan gagal full dari 7–9% menjadi 2,9% dengan biaya 42–48% lebih rendah dari pre-scale dan statis 1000m.</li>
+    <li>Pada koneksi gRPC yang menetap, aksi yang paling efektif adalah menaikkan limit pod yang sudah menerima koneksi, bukan menambah pod.</li>
+    <li>Gagal yang tersisa pada full berasal dari keterlambatan metrik di awal burst dan pengurasan pod yang belum bertahap. Perbaikan berikutnya adalah mengeluarkan pod dari Ready sebelum dihapus.</li>
+  </ol>
+  <h3>Batasan</h3>
+  <ul>
+    <li>Satu host (kind), satu jenis burst (step 4× selama 60 detik), scrape Prometheus 30 detik.</li>
+    <li>In-place resize masih alpha pada Kubernetes 1.28 dan membutuhkan feature gate.</li>
+    <li>Graf panggilan antar service diambil dari kode Online Boutique, sedangkan baseline lama hanya 3 run per kelompok.</li>
+  </ul>
+</section>

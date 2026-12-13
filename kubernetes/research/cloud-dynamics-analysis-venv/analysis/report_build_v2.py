@@ -3,6 +3,8 @@
 Jalankan report_metrics.py untuk kedua workload, verification.py, dan report_figures.py untuk kedua workload
 dengan REPORT_VERSION=v2, lalu:
   REPORT_VERSION=v2 python analysis/report_build_v2.py
+
+Versi ringkas (report_body_v2_lite.html) ikut ditulis sebagai laporan-analisis-v2-lite.html.
 """
 import os
 
@@ -179,10 +181,15 @@ def main():
         "TF_ONSET": onset_table_f(focus), "T_COMPARE": compare_table(), "TF_RUNS": runs_appendix_f(),
         **numbers_f(focus),
     })
-    body = B.fill((HERE / "report_body_v2.html").read_text(), repl)
+    full = (HERE / "report_body_v2.html").read_text()
+    start = full.index('<figure class="diagram">')
+    repl["FIG_ARCH"] = full[start:full.index("</figure>", start) + len("</figure>")]
     DOC.parent.mkdir(parents=True, exist_ok=True)
-    DOC.write_text(B.page(body).replace("<title>Laporan Tugas 1</title>", "<title>Laporan Analisis v2</title>"))
-    print("tulis", DOC)
+    for src, doc, name in (("report_body_v2.html", DOC, "Laporan Analisis v2"),
+                           ("report_body_v2_lite.html", DOC.with_name(DOC.stem + "-lite.html"), "Laporan Analisis v2 Lite")):
+        body = B.fill((HERE / src).read_text(), repl)
+        doc.write_text(B.page(body).replace("<title>Laporan Tugas 1</title>", f"<title>{name}</title>"))
+        print("tulis", doc)
 
 
 if __name__ == "__main__":
