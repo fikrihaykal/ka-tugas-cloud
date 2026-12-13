@@ -299,9 +299,38 @@ Perlu diketahui bahwa gagal < 1% pada skenario full tidak dijadikan kriteria. Ha
 | Osilasi | Cooldown 30 detik naik dan 120 detik turun |
 | Model koneksi mengasumsikan satu koneksi per klien | Dibuktikan dengan conntrack pada fase 4. Untuk klien lain (checkout ke currency) dihitung sama |
 
-## 7. Langkah berikutnya
+## 7. Hasil evaluasi
 
-1. Memperbarui laporan v2 (Langkah 7 dan Batasan) dengan hasil fase f4.
-2. Memindahkan script replay dan simulasi ke `analysis/eca_offline.py`.
-3. Menulis controller dengan mode dry-run (hanya mencatat keputusan) dan menjalankannya bersama 1 run burst per skenario untuk memastikan keputusan sama dengan replay.
-4. Menjalankan evaluasi pada Tabel 7.
+Evaluasi pada Tabel 7 dijalankan pada 13 Desember, yaitu 26 run per skenario (1 kontrol S1 dan 5 kelompok × 5 run) tanpa ada run yang perlu diulang. Satu run ECA horizontal skenario homepage terputus karena host dinyalakan ulang, dan diulang dari awal. Run kontrol gagal 93,0% (homepage) dan 17,3% (full), setara dengan S1 sebelumnya. SLA ditetapkan per skenario, yaitu gagal < 1% serta p95 < 300 ms untuk homepage (satu halaman ringan) dan p95 < 1000 ms untuk full (sesi beberapa langkah, mengikuti batas 1 detik dari Nielsen, 1993). Hasilnya ditunjukkan pada Tabel 8.
+
+**Tabel 8.** Hasil SLA saat burst (median antar run, rentang dalam kurung). Detik OK adalah detik burst yang memenuhi SLA dari 60, biaya adalah core-detik limit CPU
+
+| Kelompok | Run | Homepage gagal (%) | Homepage p95 (ms) | Homepage detik OK | Full gagal (%) | Full p95 (ms) | Full detik OK | Biaya homepage | Biaya full |
+|---|---|---|---|---|---|---|---|---|---|
+| S1 | 3 | 89,5 (89,3–91,2) | 5.045 | 2 | 9,1 (6,1–14,0) | 3.227 | 4 | 394 | 389 |
+| HPA CPU | 3 | 37,6 (34,2–42,4) | 3.148 | 9 | 7,0 (6,2–7,8) | 2.745 | 8 | 912 | 879 |
+| HPA semua service | 5 | 61,7 (41,1–77,8) | 5.024 | 1 | 14,6 (5,8–22,5) | 5.024 | 4 | 744 | 1.112 |
+| S3 | 3 | 0 | 578 | 1 | 8,0 (7,2–8,6) | 2.262 | 19 | 1.846 | 1.824 |
+| Pre-scale 60 s | 3 | 0 | 306 | 27 | 7,9 (7,7–8,6) | 2.753 | 17 | 1.846 | 1.821 |
+| Statis 1000m | 5 | 0 | 37 | 53 | 0 | 1.255 | 14 | 1.780 | 1.780 |
+| ECA horizontal | 5 | 7,8 (0–66,3) | 3.235 | 1 | 9,2 (5,0–17,7) | 2.967 | 3 | 834 | 1.306 |
+| ECA tanpa verifikasi | 5 | 0 | 98 | 51 | 1,3 (0,4–2,2) | 1.718 | 6 | 878 | 1.278 |
+| **ECA** | 5 | **0** | **98** | **50** | **2,9 (0–4,5)** | **788** | **34** | **1.029** | **939** |
+
+Uji Mann–Whitney satu sisi menghasilkan p ≤ 0,036 untuk gagal dan p95 ECA terhadap S1, HPA CPU, HPA semua service dan ECA horizontal pada kedua skenario. Terhadap pre-scale, p95 dan biaya ECA lebih rendah secara signifikan (p ≤ 0,018), dan gagal lebih rendah pada full (p = 0,018). Terhadap statis 1000m, hanya biaya yang berbeda signifikan (p = 0,004). Terhadap ECA tanpa verifikasi tidak ada perbedaan yang signifikan (p ≥ 0,27).
+
+Kriteria pada bagian 5 tercapai sebagai berikut.
+
+1. Tercapai. ECA bertindak pada currency di semua run homepage dan pada recommendation serta currency di semua run full. Aksi pertama +1,5 sampai +8,2 detik setelah burst, sebelum gagal pertama pada full (+13 sampai +22 detik).
+2. Tercapai. Gagal ECA lebih rendah dari HPA CPU dan HPA semua service pada kedua skenario.
+3. Tercapai. Request sukses saat burst pada full 206 per detik, dibanding 148–159 pada S1, S3 dan HPA CPU.
+4. Tercapai. Biaya ECA 42% (homepage) dan 47% (full) lebih rendah dari statis 1000m.
+5. Sebagian. ECA lebih baik dari ECA horizontal, tetapi tidak berbeda dari ECA tanpa verifikasi. Pengurasan pod memutus 20–60 request setiap kali, sehingga manfaatnya tertutup oleh gangguan yang ditimbulkannya.
+
+Gagal yang tersisa pada full berasal dari dua hal. Yang pertama yaitu keterlambatan `rate[1m]` di awal burst, di mana sekitar 80% kegagalan pada run dengan gagal 4,2% terjadi pada 5 detik pertama gelombang. Yang kedua adalah pengurasan yang menghapus pod saat masih melayani request. Analisis berada di `analysis/eca_eval.py` dan gambar di `analysis/eca_figures.py`, sedangkan pembahasan lengkap berada pada laporan v2 sub bab 3.6.
+
+## 8. Langkah berikutnya
+
+1. Memindahkan script replay dan simulasi ke `analysis/eca_offline.py`.
+2. Pengurasan bertahap, yaitu mengeluarkan pod dari Ready sebelum dihapus, lalu mengulang ablasi verifikasi.
+3. Menguji pola beban lain (ramp dan burst berulang) serta scrape Prometheus yang lebih cepat.
