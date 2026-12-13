@@ -28,7 +28,11 @@
     "p3-prescale-warm-r2": "burst-flash-sale-full-20261212T214252Z-r2",
     "p3-hpa-cpu-r1": "burst-flash-sale-full-20261212T215802Z-r1",
     "p3-hpa-cpu-r3": "burst-flash-sale-full-20261212T221308Z-r3",
-    "p3-prescale-r3": "burst-flash-sale-full-20261212T222810Z-r3"
+    "p3-prescale-r3": "burst-flash-sale-full-20261212T222810Z-r3",
+    "f4-S1-control-r1": "burst-flash-sale-full-20261213T012119Z-r1",
+    "f4-S1-rec1000m-r1": "burst-flash-sale-full-20261213T013505Z-r1",
+    "f4-S1-rec1000m-r2": "burst-flash-sale-full-20261213T014836Z-r2",
+    "f4-S1-rec1000m-r3": "burst-flash-sale-full-20261213T020205Z-r3"
   },
   "times": {
     "f0-smoke-r1": [
@@ -146,6 +150,22 @@
     "p3-prescale-r3": [
       1797114371.3098357,
       1797115249.2831872
+    ],
+    "f4-S1-control-r1": [
+      1797124755.424429,
+      1797125546.0067112
+    ],
+    "f4-S1-rec1000m-r1": [
+      1797125566.2273421,
+      1797126362.7272563
+    ],
+    "f4-S1-rec1000m-r2": [
+      1797126393.1616514,
+      1797127171.4542
+    ],
+    "f4-S1-rec1000m-r3": [
+      1797127201.6718733,
+      1797127976.4654531
     ]
   },
   "probe_capacity": 20,

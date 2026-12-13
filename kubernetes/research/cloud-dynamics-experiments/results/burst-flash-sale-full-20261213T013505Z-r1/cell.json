@@ -1,0 +1,12 @@
+{
+  "cell": "f4-S1-rec1000m-r1",
+  "phase": "f4",
+  "variant": "rec1000m",
+  "setting": "S1",
+  "mult": 4,
+  "L0": 15,
+  "rep": 1,
+  "burst_start": 120,
+  "burst_s": 60,
+  "recommendation_cpu_limit": "1000m"
+}

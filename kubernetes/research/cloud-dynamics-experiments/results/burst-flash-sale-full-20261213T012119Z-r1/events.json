@@ -1,0 +1,306 @@
+{
+    "apiVersion": "v1",
+    "items": [
+        {
+            "apiVersion": "v1",
+            "count": 73,
+            "eventTime": null,
+            "firstTimestamp": "2026-12-12T15:58:32Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "recommendationservice-5fc7b79669-rg647",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "988837",
+                "uid": "b9c80d76-d365-41f9-808c-9b9add22ba70"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-12-13T01:24:09Z",
+            "message": "Container image \"us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo/recommendationservice:v0.10.7\" already present on machine",
+            "metadata": {
+                "creationTimestamp": "2026-12-13T01:24:09Z",
+                "name": "recommendationservice-5fc7b79669-rg647.18f08cd86a06c518",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "1132172",
+                "uid": "2b8f6762-31fb-4762-98be-fc0c70000ccf"
+            },
+            "reason": "Pulled",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker"
+            },
+            "type": "Normal"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 73,
+            "eventTime": null,
+            "firstTimestamp": "2026-12-12T15:58:32Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "recommendationservice-5fc7b79669-rg647",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "988837",
+                "uid": "b9c80d76-d365-41f9-808c-9b9add22ba70"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-12-13T01:24:09Z",
+            "message": "Created container server",
+            "metadata": {
+                "creationTimestamp": "2026-12-13T01:24:09Z",
+                "name": "recommendationservice-5fc7b79669-rg647.18f08cd86fc559e3",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "1132173",
+                "uid": "07cd04f3-ac40-4e19-92d0-6493aa7bcc1e"
+            },
+            "reason": "Created",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker"
+            },
+            "type": "Normal"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 73,
+            "eventTime": null,
+            "firstTimestamp": "2026-12-12T15:58:34Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "recommendationservice-5fc7b79669-rg647",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "988837",
+                "uid": "b9c80d76-d365-41f9-808c-9b9add22ba70"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-12-13T01:24:09Z",
+            "message": "Started container server",
+            "metadata": {
+                "creationTimestamp": "2026-12-13T01:24:09Z",
+                "name": "recommendationservice-5fc7b79669-rg647.18f08cd8df1cbdee",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "1132174",
+                "uid": "1d7e466a-80ac-45b9-a69b-a1febf0117cb"
+            },
+            "reason": "Started",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker"
+            },
+            "type": "Normal"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 239,
+            "eventTime": null,
+            "firstTimestamp": "2026-12-12T15:58:35Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "recommendationservice-5fc7b79669-rg647",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "988837",
+                "uid": "b9c80d76-d365-41f9-808c-9b9add22ba70"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-12-13T01:24:14Z",
+            "message": "Readiness probe failed: timeout: failed to connect service \"10.244.2.5:8080\" within 1s: context deadline exceeded",
+            "metadata": {
+                "creationTimestamp": "2026-12-13T01:24:11Z",
+                "name": "recommendationservice-5fc7b79669-rg647.18f08cd9334e0e7d",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "1132187",
+                "uid": "6e144d55-9462-4845-a62e-a11d1ab5a1e6"
+            },
+            "reason": "Unhealthy",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker"
+            },
+            "type": "Warning"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 78,
+            "eventTime": null,
+            "firstTimestamp": "2026-12-12T15:58:36Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "recommendationservice-5fc7b79669-rg647",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "988837",
+                "uid": "b9c80d76-d365-41f9-808c-9b9add22ba70"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-12-13T01:24:14Z",
+            "message": "Liveness probe failed: timeout: failed to connect service \"10.244.2.5:8080\" within 1s: context deadline exceeded",
+            "metadata": {
+                "creationTimestamp": "2026-12-13T01:24:14Z",
+                "name": "recommendationservice-5fc7b79669-rg647.18f08cd9481df8b4",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "1132188",
+                "uid": "80f46282-2cc6-4167-9deb-b5faf025891a"
+            },
+            "reason": "Unhealthy",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker"
+            },
+            "type": "Warning"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 219,
+            "eventTime": null,
+            "firstTimestamp": "2026-12-12T16:35:44Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "recommendationservice-5fc7b79669-rg647",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "988837",
+                "uid": "b9c80d76-d365-41f9-808c-9b9add22ba70"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-12-13T01:24:34Z",
+            "message": "Liveness probe failed: timeout: health rpc did not complete within 1s",
+            "metadata": {
+                "creationTimestamp": "2026-12-13T01:23:54Z",
+                "name": "recommendationservice-5fc7b79669-rg647.18f08ee02728b0f6",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "1132233",
+                "uid": "7cddd32e-f8fc-46c7-a365-67248a9a4920"
+            },
+            "reason": "Unhealthy",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker"
+            },
+            "type": "Warning"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 355,
+            "eventTime": null,
+            "firstTimestamp": "2026-12-12T16:35:44Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "recommendationservice-5fc7b79669-rg647",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "988837",
+                "uid": "b9c80d76-d365-41f9-808c-9b9add22ba70"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-12-13T01:24:39Z",
+            "message": "Readiness probe failed: timeout: health rpc did not complete within 1s",
+            "metadata": {
+                "creationTimestamp": "2026-12-13T01:23:54Z",
+                "name": "recommendationservice-5fc7b79669-rg647.18f08ee02728b106",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "1132250",
+                "uid": "f9fd76d2-e289-4741-aa27-03e079b4f971"
+            },
+            "reason": "Unhealthy",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker"
+            },
+            "type": "Warning"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 73,
+            "eventTime": null,
+            "firstTimestamp": "2026-12-12T16:35:54Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "recommendationservice-5fc7b79669-rg647",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "988837",
+                "uid": "b9c80d76-d365-41f9-808c-9b9add22ba70"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-12-13T01:24:34Z",
+            "message": "Container server failed liveness probe, will be restarted",
+            "metadata": {
+                "creationTimestamp": "2026-12-13T01:24:04Z",
+                "name": "recommendationservice-5fc7b79669-rg647.18f08ee27b32227b",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "1132239",
+                "uid": "f8d96993-b7f1-41dc-8e29-f38a6387154b"
+            },
+            "reason": "Killing",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker"
+            },
+            "type": "Normal"
+        },
+        {
+            "apiVersion": "v1",
+            "count": 591,
+            "eventTime": null,
+            "firstTimestamp": "2026-12-12T16:44:09Z",
+            "involvedObject": {
+                "apiVersion": "v1",
+                "fieldPath": "spec.containers{server}",
+                "kind": "Pod",
+                "name": "recommendationservice-5fc7b79669-rg647",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "988837",
+                "uid": "b9c80d76-d365-41f9-808c-9b9add22ba70"
+            },
+            "kind": "Event",
+            "lastTimestamp": "2026-12-13T01:29:01Z",
+            "message": "Back-off restarting failed container server in pod recommendationservice-5fc7b79669-rg647_cloud-dynamics(b9c80d76-d365-41f9-808c-9b9add22ba70)",
+            "metadata": {
+                "creationTimestamp": "2026-12-13T01:29:01Z",
+                "name": "recommendationservice-5fc7b79669-rg647.18f08f559f33d2ca",
+                "namespace": "cloud-dynamics",
+                "resourceVersion": "1132750",
+                "uid": "8ff3d086-eea4-465a-9627-e0be1a7c41f8"
+            },
+            "reason": "BackOff",
+            "reportingComponent": "kubelet",
+            "reportingInstance": "mylab99-worker",
+            "source": {
+                "component": "kubelet",
+                "host": "mylab99-worker"
+            },
+            "type": "Warning"
+        }
+    ],
+    "kind": "List",
+    "metadata": {
+        "resourceVersion": ""
+    }
+}

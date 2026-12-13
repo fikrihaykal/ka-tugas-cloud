@@ -1,8 +1,8 @@
 # Progres run (full)
 
-Diperbarui: 2026-12-13 05:40:49
+Diperbarui: 2026-12-13 09:12:56
 
-- Selesai: **29/29** (100%)
+- Selesai: **33/33** (100%)
 - Gagal (akan diulang): 0
 - Rata-rata durasi per run: 12.7 menit
 - Semua run selesai
@@ -41,3 +41,7 @@ Diperbarui: 2026-12-13 05:40:49
 | 27 | `p3-hpa-cpu-r1` | `burst-flash-sale-full-20261212T215802Z-r1` | 14.8 m | gagal saat burst 7.8%, p95 median burst 2862 ms |
 | 28 | `p3-hpa-cpu-r3` | `burst-flash-sale-full-20261212T221308Z-r3` | 14.7 m | gagal saat burst 6.1%, p95 median burst 2444 ms |
 | 29 | `p3-prescale-r3` | `burst-flash-sale-full-20261212T222810Z-r3` | 14.6 m | gagal saat burst 7.7%, p95 median burst 2753 ms |
+| 30 | `f4-S1-control-r1` | `burst-flash-sale-full-20261213T012119Z-r1` | 13.2 m | gagal saat burst 10.7%, p95 median burst 3329 ms |
+| 31 | `f4-S1-rec1000m-r1` | `burst-flash-sale-full-20261213T013505Z-r1` | 13.3 m | gagal saat burst 1.5%, p95 median burst 1942 ms |
+| 32 | `f4-S1-rec1000m-r2` | `burst-flash-sale-full-20261213T014836Z-r2` | 13.0 m | gagal saat burst 13.5%, p95 median burst 5022 ms |
+| 33 | `f4-S1-rec1000m-r3` | `burst-flash-sale-full-20261213T020205Z-r3` | 12.9 m | gagal saat burst 11.6%, p95 median burst 4942 ms |
