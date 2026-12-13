@@ -616,6 +616,111 @@ def phase_f4():
     write_summary()
 
 
+ECA_PY = EXP.parent / "cloud-dynamics-analysis-venv/.venv/bin/python"
+SERVER_LIMITS = {"adservice": "300m", "cartservice": "300m", "checkoutservice": "200m", "currencyservice": "200m",
+                 "emailservice": "200m", "frontend": "200m", "paymentservice": "200m", "productcatalogservice": "200m",
+                 "recommendationservice": "200m", "shippingservice": "200m"}
+
+
+def restore_limits():
+    """Put every server container back on its manifest CPU limit (ECA and static-1000m change them)."""
+    cur = json.loads(kubectl("-n", NS, "get", "deploy", "-o", "json", capture=True))
+    for it in cur["items"]:
+        d = it["metadata"]["name"]
+        c = next((c for c in it["spec"]["template"]["spec"]["containers"] if c["name"] == "server"), None)
+        if d in SERVER_LIMITS and c and c["resources"]["limits"]["cpu"] != SERVER_LIMITS[d]:
+            set_cpu_limit(d, SERVER_LIMITS[d])
+
+
+def restore_pod_limits():
+    """ECA resizes pods in place; restart any Deployment whose running pods no longer match the template limit."""
+    pods = json.loads(kubectl("-n", NS, "get", "pods", "-o", "json", capture=True))["items"]
+    bad = set()
+    for p in pods:
+        d = p["metadata"]["name"].rsplit("-", 2)[0]
+        c = next((c for c in p["spec"]["containers"] if c["name"] == "server"), None)
+        if d in SERVER_LIMITS and c and c["resources"]["limits"]["cpu"] != SERVER_LIMITS[d]:
+            bad.add(d)
+    for d in sorted(bad):
+        log(f"pods of {d} still resized, restarting")
+        kubectl("-n", NS, "rollout", "restart", f"deploy/{d}")
+        kubectl("-n", NS, "rollout", "status", f"deploy/{d}", "--timeout=300s")
+
+
+def eca_controller(mode, duration):
+    """on_start/after/cleanup hooks that run eca/eca_scaler.py for the length of the measurement."""
+    proc, out = {}, PLAN / "tmp" / "eca"
+
+    def on_start(epoch):
+        shutil.rmtree(out, ignore_errors=True)
+        out.mkdir(parents=True)
+        f = open(out / "controller.log", "w")
+        proc["p"] = subprocess.Popen([str(ECA_PY), str(EXP / "eca/eca_scaler.py"), "--out", str(out),
+                                      "--until", str(epoch + duration), "--mode", mode], stdout=f, stderr=subprocess.STDOUT)
+
+    def stop():
+        p = proc.pop("p", None)
+        if p and p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(timeout=120)
+            except subprocess.TimeoutExpired:
+                p.kill()
+
+    def after(d):
+        stop()
+        if out.exists():
+            shutil.copytree(out, d / "eca", dirs_exist_ok=True)
+        save_events(d)
+
+    def cleanup():
+        stop()
+        restore_limits()
+        scale("S1")
+        restore_pod_limits()
+    return on_start, after, cleanup
+
+
+def hpa_all_setup():
+    for d in DEPLOYS:
+        if d == "redis-cart":
+            continue
+        lo, hi = SETTINGS["S1"][d], max(SETTINGS["S3"][d], 5)
+        kubectl("-n", NS, "autoscale", "deploy", d, f"--min={lo}", f"--max={hi}", "--cpu-percent=50")
+
+
+def static_high_setup():
+    for d in SERVER_LIMITS:
+        set_cpu_limit(d, "1000m")
+
+
+def phase_e():
+    """Evaluation of ECA-Scaler against baselines, all starting from S1 (docs/tugas-2/rancangan-eca-scaler.md)."""
+    L0 = STATE["L0"]
+    scn, bs, bd = burst_cell_scn(L0, 4)
+    duration = int(next(l.split("=")[1] for l in scn.read_text().splitlines() if l.startswith("DURATION=")))
+    variants = A.e_variants.split(",")
+    cells = [(v, r) for v in variants for r in range(1, A.reps + 1)]
+    random.Random(SEED + 5).shuffle(cells)
+    restore_limits()
+    for v, r in cells:
+        meta = {"phase": "e", "variant": v, "setting": "S1", "mult": 4, "L0": L0, "rep": r,
+                "burst_start": bs, "burst_s": bd}
+        kw = {}
+        if v.startswith("eca"):
+            mode = {"eca": "full", "eca-horizontal": "horizontal", "eca-noverify": "noverify"}[v]
+            on_start, after, cleanup = eca_controller(mode, duration)
+            kw = dict(on_start=on_start, after=after, cleanup=cleanup)
+        elif v == "hpa-all":
+            kw = dict(setup=hpa_all_setup, after=save_events, cleanup=lambda: (clear_autoscalers(), scale("S1", wait=False)))
+        elif v == "static-1000m":
+            kw = dict(setup=static_high_setup, after=save_events, cleanup=restore_limits)
+        elif v == "control":
+            kw = dict(after=save_events)
+        run_cell(f"{A.e_tag}-{v}-r{r}", meta, scn, "S1", r, warm_rps=warm_rate(L0), **kw)
+    write_summary()
+
+
 def phase_f0():
     """Full workload only: a smoke run at 1 session/s, then a quick step probe that sets the step-load levels."""
     smoke = write_scn("full-smoke", ["PROFILE=constant", "DURATION=120", "RPS=1"])
@@ -655,7 +760,10 @@ def cell_brief(cell_id, exp_id):
 
 def write_progress():
     done, failed, times = STATE["done"], STATE.get("failed", {}), STATE.get("times", {})
-    planned = sum(PLANNED_FULL.values()) if FULL else max(len(done), 1)
+    if A.planned:   # phase e: count and list only the evaluation cells
+        done = {c: e for c, e in done.items() if c.startswith(A.e_tag + "-")}
+        failed = {c: e for c, e in failed.items() if c.startswith(A.e_tag + "-")}
+    planned = A.planned or (sum(PLANNED_FULL.values()) if FULL else max(len(done), 1))
     durs = [b - a for a, b in times.values()]
     avg = statistics.mean(durs) if durs else 15 * 60
     remaining = max(0, planned - len(done))
@@ -690,6 +798,11 @@ def main():
     ap.add_argument("--workload", choices=["homepage", "full"], default="homepage")
     ap.add_argument("--allow-install", action="store_true",
                     help="allow installing metrics-server and KEDA from the internet (needed for hpa-cpu and keda-rps)")
+    ap.add_argument("--e-variants", default="eca,eca-horizontal,eca-noverify,hpa-all,static-1000m",
+                    help="phase e cells: eca, eca-horizontal, eca-noverify, hpa-all, static-1000m, control")
+    ap.add_argument("--reps", type=int, default=5, help="phase e repetitions per variant")
+    ap.add_argument("--e-tag", default="e", help="cell prefix for phase e (use another tag for smoke runs)")
+    ap.add_argument("--planned", type=int, default=0, help="total cells shown in PROGRESS.md")
     A = ap.parse_args()
     global FULL, UNIT
     FULL = A.workload == "full"
@@ -720,6 +833,8 @@ def main():
         phase4()
     if "f4" in phases:
         phase_f4()
+    if "e" in phases:
+        phase_e()
     write_summary()
     log(f"ALL DONE. done={len(STATE['done'])} failed={len(STATE.get('failed', {}))} summary={PLAN / 'summary.csv'}")
 
