@@ -36,7 +36,7 @@ SLO_P95, SLO_FAIL = 300.0, 0.01
 STEP_LEVELS = [10, 25, 50, 100, 150, 200, 150, 100, 50, 25, 10]
 
 F0_LEVELS = [1, 2, 4, 6, 8, 10, 15, 20, 30]   # sessions/s, quick capacity probe for the full workload
-PLANNED_FULL = {"f0": 2, 1: 6, 2: 12, 3: 9}
+PLANNED_FULL = {"f0": 2, 1: 6, 2: 12, 3: 9, "f4": 4}
 
 A = None            # parsed args
 FULL = False        # full shopping-session workload instead of the home page
@@ -518,11 +518,15 @@ WORKERS_NODES = ("mylab99-worker", "mylab99-worker2", "mylab99-worker3")
 CUR_LIMIT_BASE, CUR_LIMIT_HIGH = "200m", "1000m"
 
 
-def set_currency_cpu_limit(limit):
+def set_cpu_limit(deploy, limit):
     patch = json.dumps({"spec": {"template": {"spec": {"containers": [
         {"name": "server", "resources": {"limits": {"cpu": limit}}}]}}}})
-    kubectl("-n", NS, "patch", "deploy", "currencyservice", "-p", patch)
-    kubectl("-n", NS, "rollout", "status", "deploy/currencyservice", "--timeout=300s")
+    kubectl("-n", NS, "patch", "deploy", deploy, "-p", patch)
+    kubectl("-n", NS, "rollout", "status", f"deploy/{deploy}", "--timeout=300s")
+
+
+def set_currency_cpu_limit(limit):
+    set_cpu_limit("currencyservice", limit)
 
 
 def snapshot_pods(path):
@@ -588,6 +592,27 @@ def phase4():
         run_cell(f"{name}-r{r}", meta, scn, s, r, warm_rps=min(25, L0),
                  setup=raise_limit if high else None, on_start=sampler, after=with_conn,
                  cleanup=(lambda: set_currency_cpu_limit(CUR_LIMIT_BASE)) if high else None)
+    write_summary()
+
+
+def phase_f4():
+    """Full workload verification: control S1, then S1 with only the recommendationservice CPU limit raised."""
+    L0 = STATE["L0"]
+    scn, bs, bd = burst_cell_scn(L0, 4)
+    cells = [("f4-S1-rec1000m", "S1", r) for r in (1, 2, 3)]
+    random.Random(SEED + 44).shuffle(cells)
+    cells = [("f4-S1-control", "S1", 1)] + cells
+    if A.smoke:
+        cells = cells[:1]
+    for name, s, r in cells:
+        high = "rec1000m" in name
+        meta = {"phase": "f4", "variant": name.split("-", 2)[2], "setting": s, "mult": 4, "L0": L0, "rep": r,
+                "burst_start": bs, "burst_s": bd,
+                "recommendation_cpu_limit": CUR_LIMIT_HIGH if high else CUR_LIMIT_BASE}
+        run_cell(f"{name}-r{r}", meta, scn, s, r, warm_rps=warm_rate(L0),
+                 setup=(lambda: set_cpu_limit("recommendationservice", CUR_LIMIT_HIGH)) if high else None,
+                 after=save_events,
+                 cleanup=(lambda: set_cpu_limit("recommendationservice", CUR_LIMIT_BASE)) if high else None)
     write_summary()
 
 
@@ -693,6 +718,8 @@ def main():
         phase3()
     if "4" in phases:
         phase4()
+    if "f4" in phases:
+        phase_f4()
     write_summary()
     log(f"ALL DONE. done={len(STATE['done'])} failed={len(STATE.get('failed', {}))} summary={PLAN / 'summary.csv'}")
 
