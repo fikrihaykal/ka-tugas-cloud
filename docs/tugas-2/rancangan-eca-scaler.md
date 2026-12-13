@@ -142,7 +142,7 @@ ECA-Scaler berjalan sebagai satu proses Python di luar cluster yang membaca Prom
 - Restart dan status Ready per pod (`kube_pod_container_status_restarts_total`, `kube_pod_status_ready`).
 - Graf panggilan antar service (siapa klien dari siapa), diambil sekali dari Tabel 1.3b laporan. Graf ini statis dan dapat diganti dengan tracing ringan di luar lab.
 
-Interval scrape cAdvisor, kube-state-metrics dan ingress diturunkan dari 30 detik menjadi 5 detik selama evaluasi. Perubahan ini juga diterapkan pada run pembanding supaya perbandingan adil.
+Interval scrape Prometheus tetap 30 detik dengan rate 1 menit, sama dengan 64 run sebelumnya. Replay pada sub bab 3.3 sudah memakai data dengan resolusi tersebut, sehingga controller tidak membutuhkan scrape yang lebih cepat, dan run pembanding lama (S1, HPA CPU, pre-scale) dapat dipakai langsung. Implementasi berada di `kubernetes/research/cloud-dynamics-experiments/eca/eca_scaler.py`, sedangkan fase evaluasi dijalankan dengan `run_plan.py --phases e`.
 
 ### 4.2 Mekanisme 1, estimasi kebutuhan per service
 
@@ -175,7 +175,7 @@ Untuk setiap service b di B, dihitung tiga kandidat aksi yang membuat bagian beb
 | Tambah pod server n' | n' = min n' dengan q90(k, n') · D_b ≤ L · u*, n' ≤ n_max | (n' − n) · L |
 | Tambah pod klien k' dan server n' | pasangan (k', n') termurah yang memenuhi syarat | (k' − k) · L_klien + (n' − n) · L |
 
-Aksi dengan biaya terkecil yang memenuhi syarat dipilih. Jika tidak ada yang memenuhi, dipilih kombinasi L_max dengan n' terbesar yang diizinkan. Kenaikan limit dilakukan dengan rolling update (maxSurge 1, maxUnavailable 0), sehingga pod baru siap sebelum pod lama dihentikan dan klien membuat koneksi baru ke pod baru. Cooldown per service adalah 30 detik untuk naik dan 120 detik di bawah θ untuk turun.
+Aksi dengan biaya terkecil yang memenuhi syarat dipilih. Jika tidak ada yang memenuhi, dipilih kombinasi L_max dengan n' terbesar yang diizinkan. Kenaikan limit dilakukan dengan in-place resize pada pod yang sedang berjalan (sub bab 4.8), sedangkan penambahan pod melalui Deployment. Cooldown per service adalah 30 detik untuk naik dan 120 detik di bawah θ untuk turun.
 
 Sebagai contoh, keputusan mekanisme ini untuk kasus pada data yang ada ditunjukkan pada Tabel 6b. Kebutuhan D diambil dari biaya hasil replay dikali laju burst.
 
@@ -234,9 +234,34 @@ loop setiap Δ = 2 s:
 | jendela restart | 30 s | Probe period 5 s × threshold 3, ditambah waktu container hidup kembali |
 | kuras | 1 pod / 15 s, maks 3 | Tabel 6 |
 
+### 4.8 Perubahan saat implementasi dan smoke test
+
+Rancangan di atas diuji dengan empat smoke run (tiga skenario full dan satu skenario homepage) sebelum evaluasi. Run tersebut tidak dipakai sebagai hasil evaluasi. Dari smoke run tersebut ditemukan beberapa hal yang mengubah implementasi, yaitu sebagai berikut.
+
+1. **Kenaikan limit lewat rolling update merusak.** Pada smoke run 1 dan 2, kenaikan limit dilakukan dengan mengubah template Deployment. Setiap rollout pada service 1 pod memutus koneksi gRPC dan menghasilkan sekitar 2 detik kegagalan total, bahkan sampai 20 detik pada smoke run 2, sehingga gagal saat burst naik menjadi 14,8% dan 26,8%. Oleh karena itu, kenaikan limit diganti dengan in-place resize, yaitu mengubah limit CPU pod yang sedang berjalan tanpa restart. Fitur ini membutuhkan feature gate `InPlacePodVerticalScaling` (alpha pada Kubernetes 1.28), yang diaktifkan dengan `eca/enable-inplace-resize.sh`. Limit baru langsung berlaku pada cgroup container dalam beberapa detik, dan container ID tidak berubah.
+2. **Laju dari `rate[1m]` tertinggal sekitar 45 detik terhadap burst step.** Proyeksi kemiringan laju (H = 30 detik) yang sebelumnya dibuang dipasang kembali, dengan batas 1,6 × laju terukur. Proyeksi ini tidak memprediksi beban, melainkan mengompensasi keterlambatan metrik.
+3. **Ambang pemicu dan target aksi harus berbeda.** Aksi dipicu ketika P > 0,85, dan targetnya adalah P ≤ 0,7 setelah aksi. Sebelumnya target sama dengan batas u*, sehingga service yang terdeteksi pada P antara 0,85 dan 1 tidak mendapat perubahan apa pun.
+4. **Restart hanya dihitung jika terjadi setelah aksi terakhir**, dan pod yang sudah dikuras dikeluarkan dari perhitungan bagian beban, karena `rate[1m]` masih memperlihatkan pod tersebut sampai sekitar 60 detik.
+5. **Scale-down ditambahkan.** Service dikembalikan ke setting awal jika P < 0,5 selama 60 detik dan model memprediksi setting awal sudah cukup (P ≤ 0,7).
+
+Hasil smoke run setelah perubahan tersebut ditunjukkan pada Tabel 6c.
+
+**Tabel 6c.** Smoke run ECA dengan in-place resize dibanding run sebelumnya (burst 4× dari S1)
+
+| Skenario | Kelompok | Gagal saat burst | p95 median burst (ms) | Sukses/detik |
+|---|---|---|---|---|
+| full | ECA (smoke 3) | 1,4% | 183 | 247 |
+| full | S1 (3 run) | 6,1–14,0% | 2.689–3.854 | 145–207 |
+| full | HPA CPU (3 run) | 6,2–7,8% | 2.448–2.862 | 152–174 |
+| homepage | ECA (smoke 4) | 0,0% | 97 | 200 |
+| homepage | S1 (3 run) | 89,3–91,2% | sekitar 5.000 | 0 |
+| homepage | HPA CPU (3 run) | 34,2–42,4% | 2.302–5.022 | 62–128 |
+
+Dapat dilihat bahwa ECA dengan in-place resize memenuhi SLO p95 pada kedua skenario dalam satu run. Pada skenario full, kegagalan yang tersisa adalah satu gelombang restart recommendation pada +12 sampai +14 detik, sebelum resize sempat berlaku. Pada skenario homepage, ECA menaikkan limit currency, lalu menambah pod currency dan mengurasnya sekali karena pod lama masih menanggung 77% beban, dibanding batas 50% dari model.
+
 ## 5. Rancangan evaluasi
 
-Evaluasi memakai burst dan prosedur yang sama dengan laporan v2 pada kedua skenario, dimulai dari S1. Run pembanding lama tidak dipakai langsung karena interval scrape diubah, sehingga pembanding dijalankan ulang. Sel percobaan yang direncanakan ditunjukkan pada Tabel 7.
+Evaluasi memakai burst dan prosedur yang sama dengan laporan v2 pada kedua skenario, dimulai dari S1. Run S1, HPA CPU dan pre-scale yang sudah ada (3 run per kelompok) dipakai sebagai pembanding dan ditambah 2 run supaya menjadi 5. Sel percobaan yang direncanakan ditunjukkan pada Tabel 7.
 
 **Tabel 7.** Sel percobaan evaluasi per skenario
 
@@ -267,7 +292,7 @@ Perlu diketahui bahwa gagal < 1% pada skenario full tidak dijadikan kriteria. Ha
 
 | Risiko | Penanganan |
 |---|---|
-| Rolling update saat burst menambah gangguan | maxSurge 1, maxUnavailable 0. Dampaknya terlihat pada ablasi horizontal saja |
+| In-place resize masih alpha pada Kubernetes 1.28 | Diaktifkan dengan feature gate dan diverifikasi dari cgroup container. Disebut sebagai batasan |
 | Pengurasan pod menggagalkan request yang sedang berjalan | Dibatasi 1 pod per 15 detik dan maksimal 3 kali, dampaknya terlihat pada ablasi tanpa verifikasi |
 | Graf panggilan statis | Cukup untuk lab. Disebut sebagai batasan |
 | Biaya per request berubah saat pola beban berubah | Belajar online, sudah diuji pada replay |
