@@ -2,7 +2,9 @@
 
 Jalankan report_metrics.py dan verification.py lebih dulu, lalu:
   python analysis/report_build.py
-  python analysis/render_pdf.py ../../../docs/tugas-1/analisis/07-laporan-tugas-1-lengkap.html
+  python analysis/render_pdf.py ../../../docs/analisis/<versi>/laporan-analisis-<versi>.html
+
+Versi output dipilih lewat REPORT_VERSION (lihat report_paths.py).
 """
 import csv
 import html
@@ -18,9 +20,9 @@ REPO = ROOT.parents[1]
 REP = ROOT / "cloud-dynamics-analysis-venv" / "outputs" / "report"
 VER = ROOT / "cloud-dynamics-analysis-venv" / "outputs" / "verification"
 RESULTS = ROOT / "cloud-dynamics-experiments" / "results"
-DOC = REPO / "docs" / "tugas-1" / "analisis" / "07-laporan-tugas-1-lengkap.html"
 
 from report_metrics import GROUPS, SERVICES  # noqa: E402
+from report_paths import DOC  # noqa: E402
 
 GL = dict(GROUPS)
 SHORT = {"S1": "S1", "S2": "S2", "S2c": "S2b", "S3": "S3", "HPA": "HPA", "PS60": "PS60", "PS180": "PS180",
@@ -340,12 +342,12 @@ def page(body):
 <style>{CSS}</style></head><body>{body}</body></html>"""
 
 
-def main():
+def homepage_replacements():
+    """Placeholder tabel dan angka skenario homepage, dipakai juga oleh report_build_v2.py."""
     global CONN
     CONN = conn_svg()
     t_env, t_node, t_svc, t_rep = env_tables()
-    body = (HERE / "report_body.html").read_text()
-    repl = {
+    return {
         "T_ENV": t_env, "T_NODE": t_node, "T_SVC": t_svc, "T_REP": t_rep, "T_METRIC": metric_catalog(),
         "T_USER": user_table(), "T_PLAT": platform_table(), "T_STEP": step_table(), "T_ONSET": onset_table(),
         "T_CPU_PEAK": svc_pivot("cpu_peak_pod_util", heat),
@@ -361,10 +363,18 @@ def main():
         "T_VERIF": verif_table(), "T_CONN": conn_table(), "T_EVENTS": events_table(), "T_RUNS": runs_appendix(),
         **{k: str(v) for k, v in N.items()},
     }
+
+
+def fill(body, repl):
     for k, v in repl.items():
         body = body.replace("{{" + k + "}}", v)
     assert "{{" not in body, body[body.index("{{"): body.index("{{") + 40]
-    body = keep_together(body)
+    return keep_together(body)
+
+
+def main():
+    body = fill((HERE / "report_body.html").read_text(), homepage_replacements())
+    DOC.parent.mkdir(parents=True, exist_ok=True)
     DOC.write_text(page(body))
     print("tulis", DOC)
 

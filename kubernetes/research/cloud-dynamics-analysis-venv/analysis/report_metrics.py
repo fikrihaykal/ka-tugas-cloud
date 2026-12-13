@@ -10,6 +10,7 @@ Keluaran (outputs/report/):
   report.json           ringkasan per kelompok yang dipakai generator laporan
 """
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -20,7 +21,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from saturation import LIMITS, RESULTS, load_series, service_of  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "cloud-dynamics-analysis-venv" / "outputs" / "report"
+# REPORT_WORKLOAD=full membaca plan results/_plan_full dan menulis ke outputs/report_full.
+WORKLOAD = os.environ.get("REPORT_WORKLOAD", "homepage")
+PLAN_DIR = {"homepage": "_plan", "full": "_plan_full"}[WORKLOAD]
+OUT = ROOT / "cloud-dynamics-analysis-venv" / "outputs" / ("report" if WORKLOAD == "homepage" else "report_full")
 OUT.mkdir(parents=True, exist_ok=True)
 
 SERVICES = ["currencyservice", "frontend", "cartservice", "productcatalogservice", "adservice", "redis-cart",
@@ -44,7 +48,7 @@ def group_of(m):
 
 
 def load_cells():
-    s = pd.read_csv(RESULTS / "_plan" / "summary.csv")
+    s = pd.read_csv(RESULTS / PLAN_DIR / "summary.csv")
     cells = []
     for _, r in s.iterrows():
         m = json.loads((RESULTS / r["experiment_id"] / "cell.json").read_text())
@@ -161,6 +165,48 @@ def step(m):
     return out
 
 
+def load_endpoint(eid):
+    f = RESULTS / eid / "workload_endpoint.csv"
+    if not f.exists():
+        return None
+    run = RESULTS / eid
+    wl = pd.read_csv(run / "workload.csv")
+    t0 = wl["timestamp_epoch"].iloc[0] - wl["elapsed_s"].iloc[0] + 1
+    e = pd.read_csv(f)
+    e["t"] = (e["timestamp_epoch"] - t0 + 1).round().astype(int)
+    return e
+
+
+def endpoint_burst(m):
+    """Per langkah sesi: gagal dan p95 saat burst (workload full)."""
+    e = load_endpoint(m["experiment_id"])
+    if e is None:
+        return []
+    bs, bl = int(m["burst_start"]), int(m["burst_s"])
+    b = e[(e.t >= bs) & (e.t < bs + bl)]
+    out = []
+    for ep, d in b.groupby("endpoint"):
+        out.append({"cell": m["cell"], "group": m["group"], "endpoint": ep, "completed": int(d.completed.sum()),
+                    "fail_pct": 100 * d.failed.sum() / max(d.completed.sum(), 1), "p95_med": d.p95_latency_ms.median(),
+                    "p95_max": d.p95_latency_ms.max()})
+    return out
+
+
+def endpoint_step(m):
+    e = load_endpoint(m["experiment_id"])
+    if e is None:
+        return []
+    tier, levels = int(m["tier_s"]), m["levels"]
+    out = []
+    for i, lvl in enumerate(levels):
+        lo, hi = i * tier + int(0.6 * tier), (i + 1) * tier - 1
+        for ep, d in e[(e.t >= lo) & (e.t <= hi)].groupby("endpoint"):
+            out.append({"cell": m["cell"], "setting": m["setting"], "idx": i, "rps": lvl,
+                        "direction": "naik" if i <= levels.index(max(levels)) else "turun", "endpoint": ep,
+                        "fail_pct": 100 * d.failed.sum() / max(d.completed.sum(), 1), "p95_med": d.p95_latency_ms.median()})
+    return out
+
+
 def hpa_timeline(m):
     wl, _, sc = load_run(m["experiment_id"])
     bs = int(m["burst_start"])
@@ -183,22 +229,28 @@ def main():
     pd.DataFrame([{k: c.get(k) for k in ("cell", "experiment_id", "phase", "group", "setting", "strategy", "variant",
                                          "rep", "burst_start", "burst_s", "currency_cpu_limit", "profile")} for c in cells]) \
         .to_csv(OUT / "runs.csv", index=False)
-    users, plats, svcs, steps, hpas = [], [], [], [], []
+    users, plats, svcs, steps, hpas, eb, es = [], [], [], [], [], [], []
     for c in cells:
         if c["phase"] in (2, 3, 4):
             u, p, s = burst(c)
             users.append(u), plats.append(p), svcs.extend(s)
+            eb.extend(endpoint_burst(c))
             if c["group"] == "HPA":
                 hpas.append(hpa_timeline(c))
         elif c["phase"] == 1:
             steps.extend(step(c))
+            es.extend(endpoint_step(c))
         print("ok", c["cell"], file=sys.stderr)
     U, P, S, T, H = map(pd.DataFrame, (users, plats, svcs, steps, hpas))
+    OUT.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(eb).to_csv(OUT / "burst_endpoint.csv", index=False)
+    pd.DataFrame(es).to_csv(OUT / "step_endpoint.csv", index=False)
     for df, name in ((U, "burst_user"), (P, "burst_platform"), (S, "burst_service"), (T, "step_levels"), (H, "hpa_timeline")):
         df.to_csv(OUT / f"{name}.csv", index=False)
     print(U.groupby("group")[["fail_pct", "p95_med", "slo_seconds", "fail_onset"]].median().round(1))
     print(P.groupby("group")[["ingress_cpu_peak", "ingress_p95_peak", "ingress_5xx_peak", "pods_cpu_total_peak", "ready_max"]].median().round(2))
-    print(H.round(0).to_string(index=False))
+    if len(H):
+        print(H.round(0).to_string(index=False))
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ import pypdfium2 as pdfium
 from playwright.async_api import async_playwright
 
 FOOT = """<div style="font-family:Inter,sans-serif;font-size:7pt;color:#6b7080;width:100%;padding:0 15mm;display:flex;justify-content:space-between">
-<span>Laporan Tugas 1 · Cloud Experimental Environment</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>"""
+<span>{title} · Cloud Experimental Environment</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>"""
 
 
 async def render(src, out):
@@ -19,8 +19,9 @@ async def render(src, out):
         pg = await b.new_page()
         await pg.goto(src.as_uri(), wait_until="networkidle")
         await pg.evaluate("document.fonts.ready")
+        foot = FOOT.replace("{title}", await pg.title())
         await pg.pdf(path=str(out), format="A4", print_background=True, prefer_css_page_size=True,
-                     display_header_footer=True, header_template="<span></span>", footer_template=FOOT)
+                     display_header_footer=True, header_template="<span></span>", footer_template=foot)
         await b.close()
 
 
