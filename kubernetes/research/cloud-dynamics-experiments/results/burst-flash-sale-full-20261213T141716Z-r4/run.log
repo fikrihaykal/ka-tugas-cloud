@@ -1,0 +1,5 @@
+started_utc=2026-12-13T14:17:16Z
+experiment_id=burst-flash-sale-full-20261213T141716Z-r4
+profile=burst-flash-sale
+workload=full
+target_url=http://online-boutique.127.0.0.1.sslip.io/

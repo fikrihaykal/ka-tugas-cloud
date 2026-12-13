@@ -35,7 +35,33 @@
     "p4-S1-cur1000m-r2": "burst-flash-sale-20261201T000633Z-r2",
     "p4-S1-cur1000m-r3": "burst-flash-sale-20261201T001932Z-r3",
     "p4-S3-conn-r1": "burst-flash-sale-20261201T003306Z-r1",
-    "es4-eca-r1": "burst-flash-sale-20261213T034809Z-r1"
+    "es4-eca-r1": "burst-flash-sale-20261213T034809Z-r1",
+    "e-control-r1": "burst-flash-sale-20261213T040150Z-r1",
+    "e-eca-noverify-r1": "burst-flash-sale-20261213T041442Z-r1",
+    "e-eca-r1": "burst-flash-sale-20261213T042743Z-r1",
+    "e-hpa-all-r3": "burst-flash-sale-20261213T044044Z-r3",
+    "e-eca-horizontal-r1": "burst-flash-sale-20261213T053017Z-r1",
+    "e-eca-noverify-r2": "burst-flash-sale-20261213T054351Z-r2",
+    "e-static-1000m-r4": "burst-flash-sale-20261213T055942Z-r4",
+    "e-static-1000m-r5": "burst-flash-sale-20261213T061801Z-r5",
+    "e-eca-noverify-r4": "burst-flash-sale-20261213T063333Z-r4",
+    "e-static-1000m-r3": "burst-flash-sale-20261213T064841Z-r3",
+    "e-hpa-all-r2": "burst-flash-sale-20261213T070437Z-r2",
+    "e-eca-r4": "burst-flash-sale-20261213T071756Z-r4",
+    "e-hpa-all-r1": "burst-flash-sale-20261213T073114Z-r1",
+    "e-static-1000m-r1": "burst-flash-sale-20261213T074604Z-r1",
+    "e-hpa-all-r5": "burst-flash-sale-20261213T080133Z-r5",
+    "e-eca-horizontal-r4": "burst-flash-sale-20261213T081441Z-r4",
+    "e-eca-r3": "burst-flash-sale-20261213T082748Z-r3",
+    "e-eca-horizontal-r2": "burst-flash-sale-20261213T084053Z-r2",
+    "e-eca-horizontal-r3": "burst-flash-sale-20261213T085356Z-r3",
+    "e-eca-horizontal-r5": "burst-flash-sale-20261213T090655Z-r5",
+    "e-eca-r5": "burst-flash-sale-20261213T091952Z-r5",
+    "e-eca-r2": "burst-flash-sale-20261213T093247Z-r2",
+    "e-eca-noverify-r5": "burst-flash-sale-20261213T094603Z-r5",
+    "e-eca-noverify-r3": "burst-flash-sale-20261213T095936Z-r3",
+    "e-static-1000m-r2": "burst-flash-sale-20261213T101448Z-r2",
+    "e-hpa-all-r4": "burst-flash-sale-20261213T103041Z-r4"
   },
   "capacity": {
     "S1": {
@@ -75,6 +101,110 @@
     "es4-eca-r1": [
       1797133570.012628,
       1797134324.2480662
+    ],
+    "e-control-r1": [
+      1797134393.7475243,
+      1797135144.3706949
+    ],
+    "e-eca-noverify-r1": [
+      1797135165.655075,
+      1797135914.0628052
+    ],
+    "e-eca-r1": [
+      1797135946.6689484,
+      1797136692.4738688
+    ],
+    "e-hpa-all-r3": [
+      1797136725.073256,
+      1797137472.491141
+    ],
+    "e-eca-horizontal-r1": [
+      1797139694.080117,
+      1797140484.2320838
+    ],
+    "e-eca-noverify-r2": [
+      1797140507.8936899,
+      1797141297.762761
+    ],
+    "e-static-1000m-r4": [
+      1797141321.3999114,
+      1797142249.7814236
+    ],
+    "e-static-1000m-r5": [
+      1797142432.0976834,
+      1797143348.637624
+    ],
+    "e-eca-noverify-r4": [
+      1797143489.3521934,
+      1797144280.6157105
+    ],
+    "e-static-1000m-r3": [
+      1797144304.3728597,
+      1797145188.1802719
+    ],
+    "e-hpa-all-r2": [
+      1797145352.7443733,
+      1797146132.4276323
+    ],
+    "e-eca-r4": [
+      1797146154.3531792,
+      1797146929.2910383
+    ],
+    "e-hpa-all-r1": [
+      1797146952.2710156,
+      1797147726.564891
+    ],
+    "e-static-1000m-r1": [
+      1797147748.2132409,
+      1797148613.3669446
+    ],
+    "e-hpa-all-r5": [
+      1797148771.186148,
+      1797149541.024571
+    ],
+    "e-eca-horizontal-r4": [
+      1797149562.5344207,
+      1797150327.1837988
+    ],
+    "e-eca-r3": [
+      1797150349.8141584,
+      1797151110.9540644
+    ],
+    "e-eca-horizontal-r2": [
+      1797151134.765095,
+      1797151893.9848194
+    ],
+    "e-eca-horizontal-r3": [
+      1797151916.7253683,
+      1797152674.999528
+    ],
+    "e-eca-horizontal-r5": [
+      1797152697.469407,
+      1797153453.119202
+    ],
+    "e-eca-r5": [
+      1797153475.429045,
+      1797154227.0189795
+    ],
+    "e-eca-r2": [
+      1797154250.81173,
+      1797155016.4726772
+    ],
+    "e-eca-noverify-r5": [
+      1797155040.0907292,
+      1797155829.950364
+    ],
+    "e-eca-noverify-r3": [
+      1797155853.6624343,
+      1797156643.3564167
+    ],
+    "e-static-1000m-r2": [
+      1797156667.31903,
+      1797157556.1024587
+    ],
+    "e-hpa-all-r4": [
+      1797157714.9846883,
+      1797158505.328213
     ]
   }
 }

@@ -1,0 +1,22 @@
+t,service,kind,detail,P,D,dry_run
+1797175593.2,currencyservice,scale,"{""replicas"": 1, ""limit"": 0.3}",0.88,0.1232,False
+1797175636.6,productcatalogservice,scale,"{""replicas"": 1, ""limit"": 0.3}",0.859,0.1203,False
+1797175672.0,currencyservice,scale,"{""replicas"": 1, ""limit"": 0.4}",0.864,0.1815,False
+1797175676.0,recommendationservice,scale,"{""replicas"": 1, ""limit"": 0.3}",0.952,0.1333,False
+1797175676.0,productcatalogservice,scale,"{""replicas"": 1, ""limit"": 0.4}",0.862,0.181,False
+1797175682.0,currencyservice,scale,"{""replicas"": 1, ""limit"": 0.6}",0.955,0.2675,False
+1797175688.0,frontend,scale,"{""replicas"": 6, ""limit"": 0.2}",0.89,0.4951,False
+1797175688.0,productcatalogservice,scale,"{""replicas"": 1, ""limit"": 0.6}",0.884,0.2474,False
+1797175688.0,recommendationservice,scale,"{""replicas"": 1, ""limit"": 0.4}",0.868,0.1822,False
+1797175692.4,currencyservice,scale,"{""replicas"": 1, ""limit"": 0.9}",1.039,0.4366,False
+1797175699.8,recommendationservice,scale,"{""replicas"": 1, ""limit"": 0.8}",1.035,0.35,False
+1797175699.8,productcatalogservice,scale,"{""replicas"": 1, ""limit"": 0.9}",0.937,0.3934,False
+1797175709.8,currencyservice,scale,"{""replicas"": 2, ""limit"": 1.0}",0.859,0.5414,False
+1797175711.8,cartservice,scale,"{""replicas"": 1, ""limit"": 0.4}",0.853,0.1791,False
+1797175719.8,frontend,scale,"{""replicas"": 11, ""limit"": 0.2}",1.756,1.0414,False
+1797175719.8,recommendationservice,scale,"{""replicas"": 3, ""limit"": 1.0}",1.0,0.7,False
+1797175763.1,frontend,drain,"{""pod"": ""frontend-666765c96d-wsjd6"", ""share"": 0.162, ""model"": 0.136}",0.878,0.7607,False
+1797175771.1,cartservice,scale,"{""replicas"": 1, ""limit"": 0.5}",0.852,0.2384,False
+1797175840.5,frontend,scale,"{""replicas"": 13, ""limit"": 0.2}",0.856,1.2084,False
+1797176094.6,cartservice,scale-down,"{""replicas"": 1, ""limit"": 0.3}",0.275,0.0962,False
+1797176138.6,frontend,scale-down,"{""replicas"": 5, ""limit"": 0.2}",0.219,0.3581,False

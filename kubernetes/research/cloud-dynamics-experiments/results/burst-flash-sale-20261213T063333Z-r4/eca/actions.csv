@@ -1,0 +1,11 @@
+t,service,kind,detail,P,D,dry_run
+1797143682.3,currencyservice,scale,"{""replicas"": 1, ""limit"": 0.3}",0.897,0.1256,False
+1797143724.3,currencyservice,scale,"{""replicas"": 1, ""limit"": 0.4}",0.868,0.1824,False
+1797143772.3,currencyservice,scale,"{""replicas"": 1, ""limit"": 1.0}",1.597,0.4472,False
+1797143776.3,frontend,scale,"{""replicas"": 6, ""limit"": 0.2}",0.907,0.5507,False
+1797143782.3,currencyservice,scale,"{""replicas"": 2, ""limit"": 1.0, ""client"": [""frontend"", 4]}",0.902,0.6317,False
+1797143806.3,frontend,scale,"{""replicas"": 11, ""limit"": 0.2}",1.748,1.0736,False
+1797143812.3,currencyservice,scale,"{""replicas"": 5, ""limit"": 1.0}",1.561,1.0927,False
+1797143822.3,cartservice,scale,"{""replicas"": 1, ""limit"": 0.4}",0.866,0.182,False
+1797144072.4,cartservice,scale-down,"{""replicas"": 1, ""limit"": 0.3}",0.398,0.1114,False
+1797144202.4,frontend,scale-down,"{""replicas"": 5, ""limit"": 0.2}",0.229,0.3323,False

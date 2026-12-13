@@ -1,0 +1,23 @@
+t,service,kind,detail,P,D,dry_run
+1797161918.5,currencyservice,scale,"{""replicas"": 3, ""limit"": 0.2}",0.873,0.1222,False
+1797161927.9,productcatalogservice,scale,"{""replicas"": 3, ""limit"": 0.2}",0.885,0.1238,False
+1797161937.9,recommendationservice,scale,"{""replicas"": 4, ""limit"": 0.2}",0.898,0.1257,False
+1797161953.9,currencyservice,drain,"{""pod"": ""currencyservice-54b7498df-2nt9t"", ""share"": 0.784, ""model"": 0.75}",0.623,0.1112,False
+1797161955.9,productcatalogservice,drain,"{""pod"": ""productcatalogservice-c6f7f757-2bqzw"", ""share"": 0.982, ""model"": 0.75}",0.627,0.0894,False
+1797162008.4,currencyservice,scale,"{""replicas"": 13, ""limit"": 0.2}",0.904,0.217,False
+1797162010.7,frontend,scale,"{""replicas"": 6, ""limit"": 0.2}",0.891,0.5321,False
+1797162014.4,recommendationservice,scale,"{""replicas"": 20, ""limit"": 0.2}",1.0,0.4424,False
+1797162039.5,currencyservice,scale,"{""replicas"": 20, ""limit"": 0.2}",1.606,0.4423,False
+1797162044.3,frontend,scale,"{""replicas"": 11, ""limit"": 0.2}",1.782,1.0184,False
+1797162044.3,productcatalogservice,scale,"{""replicas"": 4, ""limit"": 0.2}",0.887,0.2172,False
+1797162074.6,frontend,drain,"{""pod"": ""frontend-666765c96d-jfnlv"", ""share"": 0.184, ""model"": 0.136}",1.118,0.8502,False
+1797162085.2,currencyservice,drain,"{""pod"": ""currencyservice-54b7498df-gfr8n"", ""share"": 0.274, ""model"": 0.25}",0.759,0.3873,False
+1797162189.4,frontend,scale,"{""replicas"": 13, ""limit"": 0.2}",1.014,1.2599,False
+1797162189.4,cartservice,scale,"{""replicas"": 2, ""limit"": 0.3}",0.907,0.1906,False
+1797162195.9,productcatalogservice,scale,"{""replicas"": 7, ""limit"": 0.2}",0.93,0.3058,False
+1797162221.5,productcatalogservice,drain,"{""pod"": ""productcatalogservice-c6f7f757-h9bgl"", ""share"": 0.445, ""model"": 0.353}",0.871,0.2743,False
+1797162279.5,cartservice,scale,"{""replicas"": 3, ""limit"": 0.3}",0.939,0.2102,False
+1797162334.6,cartservice,drain,"{""pod"": ""cartservice-5b4468b984-gtbnd"", ""share"": 0.82, ""model"": 0.643}",0.655,0.1677,False
+1797162363.7,cartservice,scale,"{""replicas"": 10, ""limit"": 0.3}",1.0,0.434,False
+1797162433.8,cartservice,drain,"{""pod"": ""cartservice-5b4468b984-4fk5v"", ""share"": 0.353, ""model"": 0.321}",0.399,0.2373,False
+1797162451.8,cartservice,scale,"{""replicas"": 20, ""limit"": 0.3}",1.0,1.1878,False

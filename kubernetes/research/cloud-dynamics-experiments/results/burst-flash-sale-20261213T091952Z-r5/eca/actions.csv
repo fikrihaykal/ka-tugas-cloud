@@ -1,0 +1,13 @@
+t,service,kind,detail,P,D,dry_run
+1797153660.2,currencyservice,scale,"{""replicas"": 1, ""limit"": 0.3}",0.855,0.1197,False
+1797153692.8,currencyservice,scale,"{""replicas"": 1, ""limit"": 0.4}",0.855,0.1796,False
+1797153737.7,currencyservice,scale,"{""replicas"": 1, ""limit"": 0.5}",0.856,0.2397,False
+1797153747.7,currencyservice,scale,"{""replicas"": 2, ""limit"": 1.0}",1.589,0.5563,False
+1797153770.1,frontend,scale,"{""replicas"": 6, ""limit"": 0.2}",0.851,0.5298,False
+1797153778.1,currencyservice,scale,"{""replicas"": 5, ""limit"": 1.0, ""client"": [""frontend"", 2]}",1.53,1.0971,False
+1797153802.7,frontend,drain,"{""pod"": ""frontend-666765c96d-z42bb"", ""share"": 0.197, ""model"": 0.188}",0.809,0.5736,False
+1797153802.7,currencyservice,drain,"{""pod"": ""currencyservice-54b7498df-hx6kg"", ""share"": 0.848, ""model"": 0.5}",1.266,1.0453,False
+1797153814.7,cartservice,scale,"{""replicas"": 1, ""limit"": 0.4}",0.856,0.1798,False
+1797153838.7,frontend,scale,"{""replicas"": 9, ""limit"": 0.2}",0.978,0.7857,False
+1797154030.9,cartservice,scale-down,"{""replicas"": 1, ""limit"": 0.3}",0.412,0.1153,False
+1797154148.6,frontend,scale-down,"{""replicas"": 5, ""limit"": 0.2}",0.296,0.3318,False

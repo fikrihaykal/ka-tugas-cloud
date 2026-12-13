@@ -1,0 +1,23 @@
+t,service,kind,detail,P,D,dry_run
+1797173972.9,currencyservice,scale,"{""replicas"": 3, ""limit"": 0.2}",0.88,0.1233,False
+1797174000.9,currencyservice,drain,"{""pod"": ""currencyservice-5b7fc9cb59-gqf8m"", ""share"": 0.857, ""model"": 0.75}",0.569,0.093,False
+1797174012.9,productcatalogservice,scale,"{""replicas"": 3, ""limit"": 0.2}",0.869,0.1217,False
+1797174034.9,productcatalogservice,drain,"{""pod"": ""productcatalogservice-c6f7f757-f7vbt"", ""share"": 0.989, ""model"": 0.857}",0.811,0.1148,False
+1797174052.9,productcatalogservice,scale,"{""replicas"": 4, ""limit"": 0.2}",1.139,0.1692,False
+1797174052.9,recommendationservice,scale,"{""replicas"": 4, ""limit"": 0.2}",0.941,0.1317,False
+1797174060.9,currencyservice,scale,"{""replicas"": 13, ""limit"": 0.2}",0.911,0.2047,False
+1797174074.9,frontend,scale,"{""replicas"": 6, ""limit"": 0.2}",0.929,0.5422,False
+1797174082.9,recommendationservice,scale,"{""replicas"": 20, ""limit"": 0.2}",2.43,0.3403,False
+1797174082.9,productcatalogservice,scale,"{""replicas"": 20, ""limit"": 0.2}",1.643,0.4371,False
+1797174091.0,currencyservice,scale,"{""replicas"": 20, ""limit"": 0.2}",1.34,0.4348,False
+1797174105.0,frontend,scale,"{""replicas"": 9, ""limit"": 0.2}",1.374,0.868,False
+1797174113.0,cartservice,scale,"{""replicas"": 2, ""limit"": 0.3}",0.865,0.1817,False
+1797174121.0,productcatalogservice,drain,"{""pod"": ""productcatalogservice-c6f7f757-82f8s"", ""share"": 0.423, ""model"": 0.2}",1.842,0.6094,False
+1797174125.0,currencyservice,drain,"{""pod"": ""currencyservice-5b7fc9cb59-jbfjr"", ""share"": 0.321, ""model"": 0.3}",1.163,0.5073,False
+1797174151.0,frontend,drain,"{""pod"": ""frontend-666765c96d-d2mpk"", ""share"": 0.168, ""model"": 0.167}",0.892,0.7438,False
+1797174181.0,frontend,scale,"{""replicas"": 10, ""limit"": 0.2}",0.891,0.8937,False
+1797174181.0,cartservice,scale,"{""replicas"": 3, ""limit"": 0.3}",0.853,0.1917,False
+1797174251.0,cartservice,scale,"{""replicas"": 4, ""limit"": 0.3}",0.869,0.2575,False
+1797174301.0,cartservice,drain,"{""pod"": ""cartservice-5b4468b984-twl7v"", ""share"": 0.733, ""model"": 0.545}",0.776,0.2224,False
+1797174331.0,cartservice,scale,"{""replicas"": 20, ""limit"": 0.3}",1.0,0.5512,False
+1797174513.1,frontend,scale-down,"{""replicas"": 5, ""limit"": 0.2}",0.279,0.3423,False

@@ -35,7 +35,33 @@
     "f4-S1-rec1000m-r3": "burst-flash-sale-full-20261213T020205Z-r3",
     "es-eca-r1": "burst-flash-sale-full-20261213T030356Z-r1",
     "es2-eca-r1": "burst-flash-sale-full-20261213T031734Z-r1",
-    "es3-eca-r1": "burst-flash-sale-full-20261213T033419Z-r1"
+    "es3-eca-r1": "burst-flash-sale-full-20261213T033419Z-r1",
+    "e-control-r1": "burst-flash-sale-full-20261213T104412Z-r1",
+    "e-eca-noverify-r1": "burst-flash-sale-full-20261213T105730Z-r1",
+    "e-eca-r1": "burst-flash-sale-full-20261213T111048Z-r1",
+    "e-hpa-all-r3": "burst-flash-sale-full-20261213T112409Z-r3",
+    "e-eca-horizontal-r1": "burst-flash-sale-full-20261213T113729Z-r1",
+    "e-eca-noverify-r2": "burst-flash-sale-full-20261213T115043Z-r2",
+    "e-static-1000m-r4": "burst-flash-sale-full-20261213T120537Z-r4",
+    "e-static-1000m-r5": "burst-flash-sale-full-20261213T122305Z-r5",
+    "e-eca-noverify-r4": "burst-flash-sale-full-20261213T123833Z-r4",
+    "e-static-1000m-r3": "burst-flash-sale-full-20261213T125319Z-r3",
+    "e-hpa-all-r2": "burst-flash-sale-full-20261213T130844Z-r2",
+    "e-eca-r4": "burst-flash-sale-full-20261213T132140Z-r4",
+    "e-hpa-all-r1": "burst-flash-sale-full-20261213T133454Z-r1",
+    "e-static-1000m-r1": "burst-flash-sale-full-20261213T134922Z-r1",
+    "e-hpa-all-r5": "burst-flash-sale-full-20261213T140407Z-r5",
+    "e-eca-horizontal-r4": "burst-flash-sale-full-20261213T141716Z-r4",
+    "e-eca-r3": "burst-flash-sale-full-20261213T143052Z-r3",
+    "e-eca-horizontal-r2": "burst-flash-sale-full-20261213T144431Z-r2",
+    "e-eca-horizontal-r3": "burst-flash-sale-full-20261213T145814Z-r3",
+    "e-eca-horizontal-r5": "burst-flash-sale-full-20261213T151148Z-r5",
+    "e-eca-r5": "burst-flash-sale-full-20261213T152516Z-r5",
+    "e-eca-r2": "burst-flash-sale-full-20261213T153833Z-r2",
+    "e-eca-noverify-r5": "burst-flash-sale-full-20261213T155148Z-r5",
+    "e-eca-noverify-r3": "burst-flash-sale-full-20261213T160502Z-r3",
+    "e-static-1000m-r2": "burst-flash-sale-full-20261213T162013Z-r2",
+    "e-hpa-all-r4": "burst-flash-sale-full-20261213T163544Z-r4"
   },
   "times": {
     "f0-smoke-r1": [
@@ -181,6 +207,110 @@
     "es3-eca-r1": [
       1797132740.090847,
       1797133502.3327303
+    ],
+    "e-control-r1": [
+      1797158530.6878629,
+      1797159308.7417574
+    ],
+    "e-eca-noverify-r1": [
+      1797159329.6497803,
+      1797160103.6560752
+    ],
+    "e-eca-r1": [
+      1797160127.9160848,
+      1797160903.987229
+    ],
+    "e-hpa-all-r3": [
+      1797160927.0055158,
+      1797161705.8948917
+    ],
+    "e-eca-horizontal-r1": [
+      1797161728.117551,
+      1797162498.881491
+    ],
+    "e-eca-noverify-r2": [
+      1797162522.965255,
+      1797163290.141136
+    ],
+    "e-static-1000m-r4": [
+      1797163312.974017,
+      1797164182.7052662
+    ],
+    "e-static-1000m-r5": [
+      1797164362.216556,
+      1797165226.6530974
+    ],
+    "e-eca-noverify-r4": [
+      1797165393.8737864,
+      1797166154.065298
+    ],
+    "e-static-1000m-r3": [
+      1797166176.9329665,
+      1797167035.4329422
+    ],
+    "e-hpa-all-r2": [
+      1797167203.7338457,
+      1797167960.1863542
+    ],
+    "e-eca-r4": [
+      1797167982.266022,
+      1797168732.996358
+    ],
+    "e-hpa-all-r1": [
+      1797168776.2345836,
+      1797169523.8906765
+    ],
+    "e-static-1000m-r1": [
+      1797169544.724074,
+      1797170390.4750166
+    ],
+    "e-hpa-all-r5": [
+      1797170528.9903145,
+      1797171290.6727982
+    ],
+    "e-eca-horizontal-r4": [
+      1797171313.234997,
+      1797172105.5621836
+    ],
+    "e-eca-r3": [
+      1797172129.1843252,
+      1797172924.4306312
+    ],
+    "e-eca-horizontal-r2": [
+      1797172948.1206505,
+      1797173747.3873043
+    ],
+    "e-eca-horizontal-r3": [
+      1797173771.1208143,
+      1797174561.822261
+    ],
+    "e-eca-horizontal-r5": [
+      1797174585.5347805,
+      1797175371.3800259
+    ],
+    "e-eca-r5": [
+      1797175394.4298155,
+      1797176169.9181414
+    ],
+    "e-eca-r2": [
+      1797176192.9218884,
+      1797176964.5052426
+    ],
+    "e-eca-noverify-r5": [
+      1797176988.4771457,
+      1797177758.385212
+    ],
+    "e-eca-noverify-r3": [
+      1797177781.4276512,
+      1797178555.1237206
+    ],
+    "e-static-1000m-r2": [
+      1797178578.924394,
+      1797179459.2524402
+    ],
+    "e-hpa-all-r4": [
+      1797179622.405279,
+      1797180388.8973079
     ]
   },
   "probe_capacity": 20,

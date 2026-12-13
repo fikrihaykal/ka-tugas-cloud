@@ -1,0 +1,31 @@
+19:39:02 ECA start mode=noverify dry_run=False until=1797166142.0
+19:39:43 scale currencyservice {'replicas': 1, 'limit': 0.3} P=0.88 D=0.123
+19:39:48 scale productcatalogservice {'replicas': 1, 'limit': 0.3} P=0.85 D=0.119
+19:40:00 scale recommendationservice {'replicas': 1, 'limit': 0.3} P=0.93 D=0.130
+19:40:20 scale currencyservice {'replicas': 1, 'limit': 0.4} P=0.86 D=0.180
+19:41:05 scale productcatalogservice {'replicas': 1, 'limit': 0.5} P=1.06 D=0.223
+19:41:06 scale currencyservice {'replicas': 1, 'limit': 0.6} P=1.04 D=0.290
+19:41:07 scale recommendationservice {'replicas': 1, 'limit': 0.5} P=0.95 D=0.200
+19:41:08 scale frontend {'replicas': 7, 'limit': 0.2} P=0.94 D=0.626
+19:41:18 scale currencyservice {'replicas': 1, 'limit': 0.9} P=0.95 D=0.400
+19:41:19 scale productcatalogservice {'replicas': 1, 'limit': 0.7} P=0.88 D=0.307
+19:41:22 scale recommendationservice {'replicas': 1, 'limit': 0.7} P=0.93 D=0.324
+19:41:24 scale cartservice {'replicas': 1, 'limit': 0.4} P=0.89 D=0.187
+19:41:32 scale currencyservice {'replicas': 2, 'limit': 1.0} P=0.99 D=0.623
+19:41:33 scale productcatalogservice {'replicas': 1, 'limit': 1.0} P=0.98 D=0.478
+19:41:35 scale cartservice {'replicas': 1, 'limit': 0.6} P=1.01 D=0.283
+19:41:35 scale recommendationservice {'replicas': 3, 'limit': 0.9} P=1.00 D=0.612
+19:41:39 scale frontend {'replicas': 17, 'limit': 0.2} P=2.58 D=1.620
+19:41:53 scale adservice {'replicas': 1, 'limit': 0.4} P=0.88 D=0.185
+19:42:01 scale currencyservice {'replicas': 3, 'limit': 1.0} P=1.06 D=0.771
+19:42:27 scale recommendationservice {'replicas': 8, 'limit': 0.9, 'client': ('frontend', 4)} P=1.00 D=1.502
+19:42:32 scale frontend {'replicas': 21, 'limit': 1.0} P=1.00 D=1.234
+19:42:58 scale recommendationservice {'replicas': 16, 'limit': 0.9, 'client': ('frontend', 6)} P=1.00 D=2.354
+19:43:29 scale recommendationservice {'replicas': 20, 'limit': 1.0} P=1.00 D=6.672
+19:46:08 scale-down adservice {'replicas': 1, 'limit': 0.3} P=0.37 D=0.102
+19:48:47 scale-down cartservice {'replicas': 1, 'limit': 0.3} P=0.27 D=0.112
+19:49:03 restore currencyservice -> {'replicas': 1, 'limit': 0.2}
+19:49:06 restore frontend -> {'replicas': 5, 'limit': 0.2}
+19:49:06 restore productcatalogservice -> {'replicas': 1, 'limit': 0.2}
+19:49:07 restore recommendationservice -> {'replicas': 1, 'limit': 0.2}
+19:49:07 ECA stop

@@ -1,0 +1,11 @@
+{
+  "cell": "e-hpa-all-r3",
+  "phase": "e",
+  "variant": "hpa-all",
+  "setting": "S1",
+  "mult": 4,
+  "L0": 15,
+  "rep": 3,
+  "burst_start": 120,
+  "burst_s": 60
+}

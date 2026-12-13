@@ -1,0 +1,42 @@
+{
+  "adservice": {
+    "replicas": 1,
+    "limit": 0.3
+  },
+  "cartservice": {
+    "replicas": 1,
+    "limit": 0.3
+  },
+  "checkoutservice": {
+    "replicas": 1,
+    "limit": 0.2
+  },
+  "currencyservice": {
+    "replicas": 1,
+    "limit": 0.2
+  },
+  "emailservice": {
+    "replicas": 1,
+    "limit": 0.2
+  },
+  "frontend": {
+    "replicas": 5,
+    "limit": 0.2
+  },
+  "paymentservice": {
+    "replicas": 1,
+    "limit": 0.2
+  },
+  "productcatalogservice": {
+    "replicas": 1,
+    "limit": 0.2
+  },
+  "recommendationservice": {
+    "replicas": 1,
+    "limit": 0.2
+  },
+  "shippingservice": {
+    "replicas": 1,
+    "limit": 0.2
+  }
+}

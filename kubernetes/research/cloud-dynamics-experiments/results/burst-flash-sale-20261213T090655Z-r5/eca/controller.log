@@ -1,0 +1,12 @@
+16:07:24 ECA start mode=horizontal dry_run=False until=1797153444.0
+16:08:01 scale currencyservice {'replicas': 3, 'limit': 0.2} P=0.89 D=0.125
+16:08:29 drain currencyservice {'pod': 'currencyservice-54b7498df-trkwp', 'share': 0.907, 'model': 0.75} P=0.94 D=0.146
+16:09:23 scale currencyservice {'replicas': 13, 'limit': 0.2} P=0.92 D=0.208
+16:09:54 scale currencyservice {'replicas': 20, 'limit': 0.2} P=2.71 D=0.724
+16:09:55 scale frontend {'replicas': 6, 'limit': 0.2} P=0.92 D=0.515
+16:10:25 drain frontend {'pod': 'frontend-666765c96d-knckn', 'share': 0.26, 'model': 0.25} P=0.98 D=0.530
+16:10:35 drain currencyservice {'pod': 'currencyservice-54b7498df-zk4fz', 'share': 0.443, 'model': 0.429} P=2.28 D=0.721
+16:11:48 scale frontend {'replicas': 7, 'limit': 0.2} P=0.97 D=0.589
+16:16:43 scale-down frontend {'replicas': 5, 'limit': 0.2} P=0.32 D=0.284
+16:17:25 restore currencyservice -> {'replicas': 1, 'limit': 0.2}
+16:17:25 ECA stop

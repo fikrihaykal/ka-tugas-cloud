@@ -1,0 +1,11 @@
+{
+  "cell": "e-eca-noverify-r3",
+  "phase": "e",
+  "variant": "eca-noverify",
+  "setting": "S1",
+  "mult": 4,
+  "L0": 50,
+  "rep": 3,
+  "burst_start": 120,
+  "burst_s": 60
+}

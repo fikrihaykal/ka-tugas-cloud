@@ -1,0 +1,23 @@
+t,service,kind,detail,P,D,dry_run
+1797160323.2,currencyservice,scale,"{""replicas"": 1, ""limit"": 0.3}",0.976,0.1367,False
+1797160327.2,productcatalogservice,scale,"{""replicas"": 1, ""limit"": 0.3}",0.947,0.1326,False
+1797160374.4,currencyservice,scale,"{""replicas"": 1, ""limit"": 0.4}",0.853,0.1791,False
+1797160391.7,recommendationservice,scale,"{""replicas"": 1, ""limit"": 0.3}",0.856,0.1199,False
+1797160399.7,productcatalogservice,scale,"{""replicas"": 1, ""limit"": 0.4}",0.861,0.1808,False
+1797160405.7,frontend,scale,"{""replicas"": 7, ""limit"": 0.2}",1.048,0.6441,False
+1797160405.7,recommendationservice,scale,"{""replicas"": 1, ""limit"": 0.5}",1.034,0.2171,False
+1797160405.7,currencyservice,scale,"{""replicas"": 1, ""limit"": 0.6}",0.991,0.2776,False
+1797160411.5,productcatalogservice,scale,"{""replicas"": 1, ""limit"": 0.6}",0.937,0.2622,False
+1797160417.5,currencyservice,scale,"{""replicas"": 1, ""limit"": 0.8}",0.854,0.3586,False
+1797160420.0,recommendationservice,scale,"{""replicas"": 1, ""limit"": 0.8}",0.982,0.3437,False
+1797160424.6,productcatalogservice,scale,"{""replicas"": 1, ""limit"": 1.0}",1.165,0.4893,False
+1797160424.6,cartservice,scale,"{""replicas"": 1, ""limit"": 0.4}",0.905,0.19,False
+1797160427.6,currencyservice,scale,"{""replicas"": 2, ""limit"": 0.9}",0.94,0.5263,False
+1797160430.4,recommendationservice,scale,"{""replicas"": 4, ""limit"": 0.9}",1.0,0.7,False
+1797160437.8,frontend,scale,"{""replicas"": 9, ""limit"": 0.3}",2.014,1.2849,False
+1797160461.0,currencyservice,scale,"{""replicas"": 2, ""limit"": 0.9, ""client"": [""frontend"", 4]}",0.924,0.6149,False
+1797160486.0,recommendationservice,scale,"{""replicas"": 12, ""limit"": 0.9, ""client"": [""frontend"", 16]}",1.0,2.1268,False
+1797160517.0,recommendationservice,scale,"{""replicas"": 20, ""limit"": 1.0}",1.0,3.426,False
+1797160583.8,cartservice,scale,"{""replicas"": 1, ""limit"": 0.5}",0.859,0.2405,False
+1797160836.1,cartservice,scale-down,"{""replicas"": 1, ""limit"": 0.3}",0.345,0.1207,False
+1797160858.1,frontend,scale-down,"{""replicas"": 5, ""limit"": 0.2}",0.069,0.3656,False

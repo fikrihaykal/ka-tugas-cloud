@@ -1,0 +1,27 @@
+18:11:18 ECA start mode=full dry_run=False until=1797160878.0
+18:12:03 scale currencyservice {'replicas': 1, 'limit': 0.3} P=0.98 D=0.137
+18:12:07 scale productcatalogservice {'replicas': 1, 'limit': 0.3} P=0.95 D=0.133
+18:12:54 scale currencyservice {'replicas': 1, 'limit': 0.4} P=0.85 D=0.179
+18:13:12 scale recommendationservice {'replicas': 1, 'limit': 0.3} P=0.86 D=0.120
+18:13:20 scale productcatalogservice {'replicas': 1, 'limit': 0.4} P=0.86 D=0.181
+18:13:26 scale frontend {'replicas': 7, 'limit': 0.2} P=1.05 D=0.644
+18:13:27 scale recommendationservice {'replicas': 1, 'limit': 0.5} P=1.03 D=0.217
+18:13:28 scale currencyservice {'replicas': 1, 'limit': 0.6} P=0.99 D=0.278
+18:13:33 scale productcatalogservice {'replicas': 1, 'limit': 0.6} P=0.94 D=0.262
+18:13:39 scale currencyservice {'replicas': 1, 'limit': 0.8} P=0.85 D=0.359
+18:13:43 scale recommendationservice {'replicas': 1, 'limit': 0.8} P=0.98 D=0.344
+18:13:46 scale productcatalogservice {'replicas': 1, 'limit': 1.0} P=1.17 D=0.489
+18:13:46 scale cartservice {'replicas': 1, 'limit': 0.4} P=0.90 D=0.190
+18:13:49 scale currencyservice {'replicas': 2, 'limit': 0.9} P=0.94 D=0.526
+18:13:50 scale recommendationservice {'replicas': 4, 'limit': 0.9} P=1.00 D=0.700
+18:13:59 scale frontend {'replicas': 9, 'limit': 0.3} P=2.01 D=1.285
+18:14:24 scale currencyservice {'replicas': 2, 'limit': 0.9, 'client': ('frontend', 4)} P=0.92 D=0.615
+18:14:47 scale recommendationservice {'replicas': 12, 'limit': 0.9, 'client': ('frontend', 16)} P=1.00 D=2.127
+18:15:17 scale recommendationservice {'replicas': 20, 'limit': 1.0} P=1.00 D=3.426
+18:16:24 scale cartservice {'replicas': 1, 'limit': 0.5} P=0.86 D=0.240
+18:20:36 scale-down cartservice {'replicas': 1, 'limit': 0.3} P=0.34 D=0.121
+18:20:58 scale-down frontend {'replicas': 5, 'limit': 0.2} P=0.07 D=0.366
+18:21:19 restore currencyservice -> {'replicas': 1, 'limit': 0.2}
+18:21:19 restore productcatalogservice -> {'replicas': 1, 'limit': 0.2}
+18:21:20 restore recommendationservice -> {'replicas': 1, 'limit': 0.2}
+18:21:20 ECA stop

@@ -1,0 +1,28 @@
+21:58:44 ECA start mode=horizontal dry_run=False until=1797174524.0
+21:59:33 scale currencyservice {'replicas': 3, 'limit': 0.2} P=0.88 D=0.123
+22:00:01 drain currencyservice {'pod': 'currencyservice-5b7fc9cb59-gqf8m', 'share': 0.857, 'model': 0.75} P=0.57 D=0.093
+22:00:13 scale productcatalogservice {'replicas': 3, 'limit': 0.2} P=0.87 D=0.122
+22:00:35 drain productcatalogservice {'pod': 'productcatalogservice-c6f7f757-f7vbt', 'share': 0.989, 'model': 0.857} P=0.81 D=0.115
+22:00:53 scale productcatalogservice {'replicas': 4, 'limit': 0.2} P=1.14 D=0.169
+22:00:53 scale recommendationservice {'replicas': 4, 'limit': 0.2} P=0.94 D=0.132
+22:01:01 scale currencyservice {'replicas': 13, 'limit': 0.2} P=0.91 D=0.205
+22:01:15 scale frontend {'replicas': 6, 'limit': 0.2} P=0.93 D=0.542
+22:01:23 scale recommendationservice {'replicas': 20, 'limit': 0.2} P=2.43 D=0.340
+22:01:24 scale productcatalogservice {'replicas': 20, 'limit': 0.2} P=1.64 D=0.437
+22:01:32 scale currencyservice {'replicas': 20, 'limit': 0.2} P=1.34 D=0.435
+22:01:45 scale frontend {'replicas': 9, 'limit': 0.2} P=1.37 D=0.868
+22:01:53 scale cartservice {'replicas': 2, 'limit': 0.3} P=0.87 D=0.182
+22:02:01 drain productcatalogservice {'pod': 'productcatalogservice-c6f7f757-82f8s', 'share': 0.423, 'model': 0.2} P=1.84 D=0.609
+22:02:05 drain currencyservice {'pod': 'currencyservice-5b7fc9cb59-jbfjr', 'share': 0.321, 'model': 0.3} P=1.16 D=0.507
+22:02:31 drain frontend {'pod': 'frontend-666765c96d-d2mpk', 'share': 0.168, 'model': 0.167} P=0.89 D=0.744
+22:03:01 scale frontend {'replicas': 10, 'limit': 0.2} P=0.89 D=0.894
+22:03:02 scale cartservice {'replicas': 3, 'limit': 0.3} P=0.85 D=0.192
+22:04:11 scale cartservice {'replicas': 4, 'limit': 0.3} P=0.87 D=0.258
+22:05:01 drain cartservice {'pod': 'cartservice-5b4468b984-twl7v', 'share': 0.733, 'model': 0.545} P=0.78 D=0.222
+22:05:31 scale cartservice {'replicas': 20, 'limit': 0.3} P=1.00 D=0.551
+22:08:33 scale-down frontend {'replicas': 5, 'limit': 0.2} P=0.28 D=0.342
+22:08:45 restore cartservice -> {'replicas': 1, 'limit': 0.3}
+22:08:46 restore currencyservice -> {'replicas': 1, 'limit': 0.2}
+22:08:47 restore productcatalogservice -> {'replicas': 1, 'limit': 0.2}
+22:08:47 restore recommendationservice -> {'replicas': 1, 'limit': 0.2}
+22:08:47 ECA stop

@@ -1,0 +1,26 @@
+21:31:23 ECA start mode=full dry_run=False until=1797172882.0
+21:32:05 scale currencyservice {'replicas': 1, 'limit': 0.3} P=0.87 D=0.121
+21:32:49 scale productcatalogservice {'replicas': 1, 'limit': 0.3} P=0.86 D=0.120
+21:33:31 scale recommendationservice {'replicas': 1, 'limit': 0.3} P=0.97 D=0.135
+21:33:32 scale currencyservice {'replicas': 1, 'limit': 0.5} P=0.95 D=0.199
+21:33:37 scale productcatalogservice {'replicas': 1, 'limit': 0.4} P=0.88 D=0.186
+21:33:38 scale frontend {'replicas': 6, 'limit': 0.2} P=0.86 D=0.513
+21:33:41 scale recommendationservice {'replicas': 1, 'limit': 0.4} P=0.93 D=0.194
+21:33:47 scale currencyservice {'replicas': 1, 'limit': 0.8} P=1.00 D=0.351
+21:33:48 scale productcatalogservice {'replicas': 1, 'limit': 0.6} P=0.92 D=0.257
+21:33:51 scale recommendationservice {'replicas': 1, 'limit': 0.7} P=1.11 D=0.309
+21:33:57 scale currencyservice {'replicas': 2, 'limit': 0.9} P=0.91 D=0.510
+21:33:58 scale productcatalogservice {'replicas': 1, 'limit': 0.8} P=0.89 D=0.374
+21:34:01 scale recommendationservice {'replicas': 3, 'limit': 0.9} P=1.00 D=0.612
+21:34:02 drain frontend {'pod': 'frontend-666765c96d-xz922', 'share': 0.256, 'model': 0.25} P=1.96 D=1.069
+21:34:07 scale frontend {'replicas': 11, 'limit': 0.2} P=2.06 D=1.070
+21:34:17 scale cartservice {'replicas': 1, 'limit': 0.5} P=0.95 D=0.200
+21:34:27 scale currencyservice {'replicas': 2, 'limit': 1.0} P=0.97 D=0.608
+21:34:37 scale frontend {'replicas': 12, 'limit': 0.2} P=1.66 D=1.168
+21:35:01 drain frontend {'pod': 'frontend-666765c96d-ns2b5', 'share': 0.126, 'model': 0.125} P=0.90 D=0.994
+21:40:55 scale-down cartservice {'replicas': 1, 'limit': 0.3} P=0.27 D=0.093
+21:41:21 scale-down frontend {'replicas': 5, 'limit': 0.2} P=0.22 D=0.349
+21:41:23 restore currencyservice -> {'replicas': 1, 'limit': 0.2}
+21:41:24 restore productcatalogservice -> {'replicas': 1, 'limit': 0.2}
+21:41:24 restore recommendationservice -> {'replicas': 1, 'limit': 0.2}
+21:41:24 ECA stop

@@ -1,0 +1,27 @@
+t,service,kind,detail,P,D,dry_run
+1797174786.8,currencyservice,scale,"{""replicas"": 3, ""limit"": 0.2}",0.931,0.1303,False
+1797174786.8,productcatalogservice,scale,"{""replicas"": 3, ""limit"": 0.2}",0.871,0.1219,False
+1797174810.8,productcatalogservice,drain,"{""pod"": ""productcatalogservice-c6f7f757-rvb72"", ""share"": 0.991, ""model"": 0.857}",0.632,0.0892,False
+1797174812.8,currencyservice,drain,"{""pod"": ""currencyservice-5b7fc9cb59-vdgnz"", ""share"": 0.882, ""model"": 0.75}",0.609,0.0967,False
+1797174866.4,recommendationservice,scale,"{""replicas"": 4, ""limit"": 0.2}",0.9,0.126,False
+1797174872.4,productcatalogservice,scale,"{""replicas"": 4, ""limit"": 0.2}",0.965,0.1699,False
+1797174872.4,currencyservice,scale,"{""replicas"": 13, ""limit"": 0.2}",0.908,0.2288,False
+1797174890.0,frontend,scale,"{""replicas"": 6, ""limit"": 0.2}",0.901,0.5797,False
+1797174898.0,recommendationservice,scale,"{""replicas"": 20, ""limit"": 0.2}",2.246,0.3144,False
+1797174900.0,productcatalogservice,drain,"{""pod"": ""productcatalogservice-c6f7f757-x67p7"", ""share"": 0.744, ""model"": 0.5}",1.568,0.2952,False
+1797174904.0,productcatalogservice,scale,"{""replicas"": 9, ""limit"": 0.2}",1.817,0.3644,False
+1797174904.0,currencyservice,scale,"{""replicas"": 20, ""limit"": 0.2}",1.241,0.4906,False
+1797174920.4,frontend,scale,"{""replicas"": 8, ""limit"": 0.2}",1.163,0.7506,False
+1797174930.4,cartservice,scale,"{""replicas"": 2, ""limit"": 0.3}",0.883,0.1853,False
+1797174934.4,productcatalogservice,scale,"{""replicas"": 12, ""limit"": 0.2}",1.264,0.4244,False
+1797174936.4,currencyservice,drain,"{""pod"": ""currencyservice-5b7fc9cb59-7bdp2"", ""share"": 0.365, ""model"": 0.333}",1.515,0.5808,False
+1797174971.4,productcatalogservice,drain,"{""pod"": ""productcatalogservice-c6f7f757-g52j5"", ""share"": 0.348, ""model"": 0.259}",0.869,0.3496,False
+1797174987.4,frontend,scale,"{""replicas"": 9, ""limit"": 0.2}",0.873,0.8646,False
+1797174999.4,cartservice,scale,"{""replicas"": 3, ""limit"": 0.3}",0.897,0.201,False
+1797175032.9,productcatalogservice,drain,"{""pod"": ""productcatalogservice-c6f7f757-5wncr"", ""share"": 0.281, ""model"": 0.25}",0.779,0.3873,False
+1797175046.9,cartservice,drain,"{""pod"": ""cartservice-5b4468b984-nzvpm"", ""share"": 0.831, ""model"": 0.75}",0.714,0.1803,False
+1797175076.9,cartservice,scale,"{""replicas"": 12, ""limit"": 0.3}",1.0,0.4324,False
+1797175092.9,productcatalogservice,drain,"{""pod"": ""productcatalogservice-c6f7f757-fdnnq"", ""share"": 0.282, ""model"": 0.25}",0.686,0.3401,False
+1797175146.4,cartservice,drain,"{""pod"": ""cartservice-5b4468b984-vlvqx"", ""share"": 0.306, ""model"": 0.3}",0.378,0.2594,False
+1797175165.8,cartservice,scale,"{""replicas"": 20, ""limit"": 0.3}",1.0,0.584,False
+1797175326.0,frontend,scale-down,"{""replicas"": 5, ""limit"": 0.2}",0.313,0.3571,False
