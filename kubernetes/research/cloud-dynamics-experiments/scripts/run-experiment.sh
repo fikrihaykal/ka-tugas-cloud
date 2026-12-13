@@ -47,7 +47,9 @@ TARGET_HOST=${TARGET_HOST:-stateless-api.${HOST_IP}.sslip.io}
 TARGET_URL=${TARGET_URL:-${TARGET_SCHEME:-http}://${TARGET_HOST}${TARGET_PATH:-/}}
 
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-EXPERIMENT_ID=${PROFILE}-${STAMP}-r${REPLICATE:-1}
+WORKLOAD=${WORKLOAD:-homepage}
+case "$WORKLOAD" in homepage) WL_TAG="" ;; full) WL_TAG="-full" ;; *) echo "ERROR: unsupported WORKLOAD=$WORKLOAD" >&2; exit 1 ;; esac
+EXPERIMENT_ID=${PROFILE}${WL_TAG}-${STAMP}-r${REPLICATE:-1}
 OUT="$ROOT_DIR/results/$EXPERIMENT_ID"
 mkdir -p "$OUT"
 
@@ -61,11 +63,13 @@ LOG="$OUT/run.log"
   echo "started_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "experiment_id=$EXPERIMENT_ID"
   echo "profile=$PROFILE"
+  echo "workload=$WORKLOAD"
   echo "target_url=$TARGET_URL"
 } > "$LOG"
 
 echo "Experiment ID : $EXPERIMENT_ID"
 echo "Profile       : $PROFILE"
+echo "Workload      : $WORKLOAD"
 echo "Target        : $TARGET_URL"
 echo "Result        : $OUT"
 
@@ -77,6 +81,7 @@ python3 "$ROOT_DIR/loadgen/loadgen.py" \
     --profile constant \
     --duration "$WARMUP_SECONDS" \
     --rps "$WARMUP_RPS" \
+    --workload "$WORKLOAD" \
     --timeout "$REQUEST_TIMEOUT" \
     --sample-interval "$SAMPLE_INTERVAL" \
     --discard-output
@@ -84,7 +89,8 @@ python3 "$ROOT_DIR/loadgen/loadgen.py" \
 MEASUREMENT_START_EPOCH=$(date +%s)
 echo "Measurement starts: $MEASUREMENT_START_EPOCH"
 
-ARGS="--url $TARGET_URL --profile $PROFILE --duration $DURATION --timeout $REQUEST_TIMEOUT --sample-interval $SAMPLE_INTERVAL --output $OUT/workload.csv"
+ARGS="--url $TARGET_URL --profile $PROFILE --duration $DURATION --timeout $REQUEST_TIMEOUT --sample-interval $SAMPLE_INTERVAL --output $OUT/workload.csv --workload $WORKLOAD"
+[ "$WORKLOAD" = full ] && ARGS="$ARGS --endpoint-output $OUT/workload_endpoint.csv"
 
 case "$PROFILE" in
   constant)
@@ -132,6 +138,7 @@ import json, platform
 meta = {
   "experiment_id": "$EXPERIMENT_ID",
   "profile": "$PROFILE",
+  "workload": "$WORKLOAD",
   "target_url": "$TARGET_URL",
   "host_ip": "$HOST_IP",
   "measurement_start_epoch": int("$MEASUREMENT_START_EPOCH"),

@@ -1,9 +1,31 @@
 #!/usr/bin/env python3
-"""Dependency-free controlled HTTP workload generator for Cloud Dynamics controlled experiments."""
+"""Dependency-free controlled HTTP workload generator for Cloud Dynamics controlled experiments.
+
+Workloads:
+  homepage  one GET of --url per unit of load (rate = requests per second)
+  full      one Online Boutique shopping session per unit of load (rate = sessions per second):
+            home, optional currency change, 2-3 product pages, optional add-to-cart, optional checkout.
+            Each session keeps its own cookie. workload.csv keeps its columns: "sent" counts sessions
+            started, success/failed/latency count individual requests; per-step numbers go to
+            --endpoint-output.
+"""
 import argparse, csv, math, random, statistics, threading, time
 from concurrent.futures import ThreadPoolExecutor
-from urllib.request import Request, urlopen
+from http.cookiejar import CookieJar
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen, build_opener, HTTPCookieProcessor
 from urllib.error import URLError, HTTPError
+
+UA = {"User-Agent": "cloud-dynamics-stage3/1.0"}
+PRODUCTS = ["0PUK6V6EV0", "1YMWWN1N4O", "2ZYFJ3GM2N", "66VCHSJNUP", "6E92ZMYYFZ",
+            "9SIQT8TOJO", "L9ECAV7KIM", "LS4PSXUNUM", "OLJCESPC7Z"]
+CURRENCIES = ["EUR", "USD", "JPY", "GBP", "CAD"]
+# Default values of the Online Boutique checkout form (test card accepted by paymentservice).
+CHECKOUT_FORM = {"email": "someone@example.com", "street_address": "1600 Amphitheatre Parkway",
+                 "zip_code": "94043", "city": "Mountain View", "state": "CA", "country": "United States",
+                 "credit_card_number": "4432801561520454", "credit_card_cvv": "672",
+                 "credit_card_expiration_month": "1", "credit_card_expiration_year": "2027"}
+P_CURRENCY, P_ADD_TO_CART, P_CHECKOUT = 0.20, 0.60, 0.25
 
 def args():
     p = argparse.ArgumentParser()
@@ -29,6 +51,8 @@ def args():
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--workers", type=int, default=256)
     p.add_argument("--steps", help="step profile: rps:seconds,rps:seconds,...")
+    p.add_argument("--workload", choices=["homepage", "full"], default="homepage")
+    p.add_argument("--endpoint-output", help="per-step CSV (full workload)")
     return p.parse_args()
 
 def percentile(vals, q):
@@ -73,17 +97,58 @@ def target_rate(a, elapsed, rng, variable_state):
         variable_state[:] = [bucket, rng.uniform(a.min_rps, a.max_rps)]
     return max(0.0, variable_state[1])
 
-def one_request(url, timeout):
+class Results:
+    """Completed requests, drained once per sample interval."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.items = []
+    def add(self, endpoint, ok, ms):
+        with self.lock:
+            self.items.append((endpoint, ok, ms))
+    def drain(self):
+        with self.lock:
+            items, self.items = self.items, []
+        return items
+
+def timed(open_fn, req, timeout):
     t0 = time.perf_counter()
     ok = False
     try:
-        req = Request(url, headers={"User-Agent":"cloud-dynamics-stage3/1.0"})
-        with urlopen(req, timeout=timeout) as r:
+        with open_fn(req, timeout=timeout) as r:
             r.read(1)
             ok = 200 <= getattr(r, "status", 200) < 400
     except (URLError, HTTPError, TimeoutError, OSError):
         ok = False
     return ok, (time.perf_counter()-t0)*1000.0
+
+def one_request(url, timeout, results):
+    ok, ms = timed(urlopen, Request(url, headers=UA), timeout)
+    results.add("home", ok, ms)
+
+def one_session(base, timeout, results, seed):
+    """One shopper. Stops at the first failed step, like a user who gives up."""
+    rng = random.Random(seed)
+    opener = build_opener(HTTPCookieProcessor(CookieJar()))
+    def step(name, path, form=None):
+        data = urlencode(form).encode() if form else None
+        ok, ms = timed(opener.open, Request(base + path, data=data, headers=UA), timeout)
+        results.add(name, ok, ms)
+        return ok
+    if not step("home", "/"):
+        return
+    if rng.random() < P_CURRENCY and not step("set_currency", "/setCurrency", {"currency_code": rng.choice(CURRENCIES)}):
+        return
+    viewed = rng.sample(PRODUCTS, rng.randint(2, 3))
+    for pid in viewed:
+        if not step("product", f"/product/{pid}"):
+            return
+    if rng.random() >= P_ADD_TO_CART:
+        return
+    # POST /cart answers 302 to /cart, so this step also renders the cart page.
+    if not step("add_to_cart", "/cart", {"product_id": viewed[-1], "quantity": rng.choice([1, 2, 3])}):
+        return
+    if rng.random() < P_CHECKOUT:
+        step("checkout", "/cart/checkout", CHECKOUT_FORM)
 
 def main():
     a = args()
@@ -94,12 +159,11 @@ def main():
     start = time.monotonic()
     next_sample = start + a.sample_interval
     next_send = start
-    rows, futures = [], []
-    lock = threading.Lock()
+    results = Results()
     interval_sent = 0
+    base = a.url.rstrip("/")
 
-    out = None
-    writer = None
+    out = writer = eout = ewriter = None
     if not a.discard_output:
         if not a.output:
             raise SystemExit("--output is required unless --discard-output is used")
@@ -107,6 +171,28 @@ def main():
         writer = csv.writer(out)
         writer.writerow(["timestamp_epoch","elapsed_s","target_rps","sent","success","failed",
                          "achieved_rps","mean_latency_ms","p95_latency_ms"])
+        if a.endpoint_output:
+            eout = open(a.endpoint_output, "w", newline="")
+            ewriter = csv.writer(eout)
+            ewriter.writerow(["timestamp_epoch","elapsed_s","endpoint","completed","failed",
+                              "mean_latency_ms","p95_latency_ms"])
+
+    def write_sample(items, elapsed, rate):
+        success = sum(1 for _, ok, _ in items if ok)
+        lat = [ms for _, _, ms in items]
+        ts = f"{time.time():.6f}"
+        if writer:
+            writer.writerow([ts, f"{elapsed:.3f}", f"{rate:.3f}", interval_sent, success, len(items)-success,
+                             f"{interval_sent/a.sample_interval:.3f}",
+                             f"{statistics.mean(lat) if lat else 0:.3f}", f"{percentile(lat,0.95):.3f}"])
+            out.flush()
+        if ewriter:
+            for ep in sorted({e for e, _, _ in items}):
+                sub = [(ok, ms) for e, ok, ms in items if e == ep]
+                ms_ = [ms for _, ms in sub]
+                ewriter.writerow([ts, f"{elapsed:.3f}", ep, len(sub), sum(1 for ok, _ in sub if not ok),
+                                  f"{statistics.mean(ms_):.3f}", f"{percentile(ms_,0.95):.3f}"])
+            eout.flush()
 
     with ThreadPoolExecutor(max_workers=a.workers) as pool:
         while True:
@@ -118,7 +204,10 @@ def main():
             if rate <= 0:
                 time.sleep(min(0.05, a.duration-elapsed))
             elif now >= next_send:
-                futures.append(pool.submit(one_request, a.url, a.timeout))
+                if a.workload == "full":
+                    pool.submit(one_session, base, a.timeout, results, rng.randrange(1 << 30))
+                else:
+                    pool.submit(one_request, a.url, a.timeout, results)
                 interval_sent += 1
                 next_send = max(next_send + 1.0/rate, now)
             else:
@@ -126,41 +215,18 @@ def main():
 
             now = time.monotonic()
             if now >= next_sample:
-                done, pending = [], []
-                for f in futures:
-                    (done if f.done() else pending).append(f)
-                futures = pending
-                results = [f.result() for f in done]
-                success = sum(1 for ok,_ in results if ok)
-                failed = len(results)-success
-                lat = [ms for _,ms in results]
                 sample_elapsed = now-start
-                sample_rate = target_rate(a, sample_elapsed, rng, variable_state)
-                row = [f"{time.time():.6f}", f"{sample_elapsed:.3f}", f"{sample_rate:.3f}",
-                       interval_sent, success, failed,
-                       f"{interval_sent/a.sample_interval:.3f}",
-                       f"{statistics.mean(lat) if lat else 0:.3f}",
-                       f"{percentile(lat,0.95):.3f}"]
-                if writer:
-                    writer.writerow(row); out.flush()
+                write_sample(results.drain(), sample_elapsed, target_rate(a, sample_elapsed, rng, variable_state))
                 interval_sent = 0
                 next_sample += a.sample_interval
-
-        # Wait for outstanding requests, but do not extend offered-load scheduling.
-        results = [f.result() for f in futures]
-        if writer and (results or interval_sent):
-            success = sum(1 for ok,_ in results if ok)
-            failed = len(results)-success
-            lat = [ms for _,ms in results]
-            elapsed = time.monotonic()-start
-            rate = target_rate(a, min(elapsed,a.duration), rng, variable_state)
-            writer.writerow([f"{time.time():.6f}", f"{elapsed:.3f}", f"{rate:.3f}",
-                             interval_sent, success, failed,
-                             f"{interval_sent/a.sample_interval:.3f}",
-                             f"{statistics.mean(lat) if lat else 0:.3f}",
-                             f"{percentile(lat,0.95):.3f}"])
-    if out:
-        out.close()
+        # Leaving the with-block waits for outstanding work, without extending offered-load scheduling.
+    items = results.drain()
+    if items or interval_sent:
+        elapsed = time.monotonic()-start
+        write_sample(items, elapsed, target_rate(a, min(elapsed, a.duration), rng, variable_state))
+    for f in (out, eout):
+        if f:
+            f.close()
 
 if __name__ == "__main__":
     main()

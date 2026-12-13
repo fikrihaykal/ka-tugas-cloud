@@ -35,7 +35,12 @@ SETTINGS = {
 SLO_P95, SLO_FAIL = 300.0, 0.01
 STEP_LEVELS = [10, 25, 50, 100, 150, 200, 150, 100, 50, 25, 10]
 
+F0_LEVELS = [1, 2, 4, 6, 8, 10, 15, 20, 30]   # sessions/s, quick capacity probe for the full workload
+PLANNED_FULL = {"f0": 2, 1: 6, 2: 12, 3: 9}
+
 A = None            # parsed args
+FULL = False        # full shopping-session workload instead of the home page
+UNIT = "RPS"
 PLAN = None         # results/_plan (or _plan_smoke)
 STATE = {}
 
@@ -53,6 +58,11 @@ def sh(cmd, check=True, capture=False, env=None, timeout=None):
     if check and r.returncode != 0:
         raise RuntimeError(f"command failed ({r.returncode}): {cmd}\n{r.stdout or ''}")
     return r.stdout if capture else r.returncode
+
+
+def warm_rate(L0):
+    """Warm-up rate: homepage keeps min(25, L0) as in the original plan, full uses half of L0."""
+    return max(1, round(L0 / 2)) if FULL else min(25, L0)
 
 
 def save_state():
@@ -101,9 +111,9 @@ def replicas_str(setting):
 
 
 def warmup(rps, seconds):
-    log(f"warm-up {seconds}s at {rps} RPS")
+    log(f"warm-up {seconds}s at {rps} {UNIT} ({A.workload})")
     sh([sys.executable, str(EXP / "loadgen/loadgen.py"), "--url", URL, "--profile", "constant", "--duration", str(seconds),
-        "--rps", str(rps), "--discard-output", "--workers", "256"])
+        "--rps", str(rps), "--discard-output", "--workers", "1000", "--workload", A.workload])
 
 
 # ---------------------------------------------------------------- scenarios
@@ -118,20 +128,22 @@ def write_scn(name, lines):
 def step_scenario(tier_s):
     steps = ",".join(f"{r}:{tier_s}" for r in STEP_LEVELS)
     return write_scn(f"step-{tier_s}s", ["PROFILE=step", f"DURATION={tier_s * len(STEP_LEVELS)}", f'STEPS="{steps}"',
-                                          "WORKERS=1000"])
+                                          f"WORKERS={2000 if FULL else 1000}"])
 
 
 def burst_scenario(name, base, burst, start, burst_s, decay, tail):
     return write_scn(name, ["PROFILE=burst-flash-sale", f"DURATION={start + burst_s + decay + tail}", f"BASE_RPS={base}",
                             f"BURST_RPS={burst}", f"BURST_START={start}", f"BURST_DURATION={burst_s}",
-                            f"DECAY_DURATION={decay}", f"WORKERS={min(2000, max(256, int(burst * 5)))}"])
+                            f"DECAY_DURATION={decay}", f"WORKERS={2000 if FULL else min(2000, max(256, int(burst * 5)))}"])
 
 
 # ---------------------------------------------------------------- one run
 def run_experiment(scenario, setting_label, rep, on_start=None, warmup_seconds=None):
     env = {**os.environ, "TARGET_HOST": TARGET_HOST, "APPLICATION_NAME": "online-boutique",
            "APPLICATION_ARCHITECTURE": "online-boutique", "HOST_IP": HOST_IP, "REPLICATE": str(rep),
-           "REPLICAS": setting_label}
+           "REPLICAS": setting_label, "WORKLOAD": A.workload}
+    if FULL:
+        env["WARMUP_RPS"] = "1"
     if warmup_seconds is not None:
         env["WARMUP_SECONDS"] = str(warmup_seconds)
     p = subprocess.Popen([str(EXP / "scripts/run-experiment.sh"), str(scenario)], env=env, text=True, bufsize=1,
@@ -166,6 +178,7 @@ def run_cell(cell_id, meta, scenario, setting, rep, *, warm=True, warm_rps=10, s
         log(f"skip {cell_id} (done)")
         return STATE["done"][cell_id]
     log(f"=== CELL {cell_id} {json.dumps(meta)}")
+    t_start = time.time()
     try:
         ensure_healthy()
         if meta.get("cold"):
@@ -184,13 +197,17 @@ def run_cell(cell_id, meta, scenario, setting, rep, *, warm=True, warm_rps=10, s
             after(RES / exp_id)
         (RES / exp_id / "cell.json").write_text(json.dumps({"cell": cell_id, **meta}, indent=2))
         STATE["done"][cell_id] = exp_id
+        STATE.setdefault("times", {})[cell_id] = [t_start, time.time()]
+        STATE.get("failed", {}).pop(cell_id, None)
         save_state()
         log(f"cell {cell_id} -> {exp_id}")
+        write_progress()
         return exp_id
     except Exception as e:
         log(f"CELL FAILED {cell_id}: {e}")
         STATE.setdefault("failed", {})[cell_id] = str(e)[:500]
         save_state()
+        write_progress()
         return None
     finally:
         if cleanup:
@@ -217,10 +234,11 @@ def fail_frac(rs):
     return sum(r["bad"] for r in rs) / n if n else 0.0
 
 
-def step_capacity(exp_id, tier_s):
+def step_capacity(exp_id, tier_s, levels=None):
+    levels = levels or STEP_LEVELS
     rows = load_rows(exp_id)
     res = []
-    for i, level in enumerate(STEP_LEVELS):
+    for i, level in enumerate(levels):
         lo, hi = i * tier_s, (i + 1) * tier_s
         w = [r for r in rows if lo + 0.6 * tier_s <= r["t"] < hi]
         if not w:
@@ -229,7 +247,7 @@ def step_capacity(exp_id, tier_s):
         p95 = statistics.median(r["p95"] for r in w)
         ff = fail_frac(w)
         res.append({"level": level, "p95": p95, "fail": ff, "pass": p95 < SLO_P95 and ff < SLO_FAIL})
-    n_up = STEP_LEVELS.index(max(STEP_LEVELS)) + 1
+    n_up = levels.index(max(levels)) + 1
     up, down = res[:n_up], res[n_up:]
     cap = 0
     for r in up:
@@ -270,7 +288,7 @@ def write_summary():
         meta = json.loads((RES / exp_id / "cell.json").read_text())
         row = {"cell": cell_id, "experiment_id": exp_id, **{k: v for k, v in meta.items() if k != "cell"}}
         try:
-            if meta.get("phase") == 0:
+            if meta.get("phase") in (0, "f0"):
                 rows = load_rows(exp_id)
                 row.update(total_ok=sum(r["ok"] for r in rows), total_failed=sum(r["bad"] for r in rows),
                            fail_pct=100 * fail_frac(rows), p95_median=statistics.median(r["p95"] for r in rows),
@@ -305,6 +323,9 @@ def phase0():
 
 
 def phase1():
+    global STEP_LEVELS
+    if FULL:
+        STEP_LEVELS = STATE["full_levels"]
     tier = 8 if A.smoke else 60
     scn = step_scenario(tier)
     cells = [(s, r) for s in ("S1", "S2", "S3") for r in (1, 2)]
@@ -325,8 +346,12 @@ def phase1():
                        "recovered_level_down": [v["recovered_level_down"] for v in vals]}
     STATE["capacity"] = caps
     c1 = caps.get("S1", {}).get("capacity_up", [10])
-    L0 = max(10, min(c1) if c1 else 10)
-    L0 = min(L0, 150)                    # 4*L0 must stay within what the single-process generator can offer
+    if FULL:
+        L0 = max(1, min(c1) if c1 else 1)
+        L0 = min(L0, 15)                 # 4*L0 sessions/s must stay within what the generator can offer
+    else:
+        L0 = max(10, min(c1) if c1 else 10)
+        L0 = min(L0, 150)                # 4*L0 must stay within what the single-process generator can offer
     STATE["L0"] = L0
     save_state()
     log(f"PHASE 1 done. capacity={json.dumps(caps)} -> L0={L0}")
@@ -354,7 +379,7 @@ def phase2():
     for cid, s, m, r, cold in cells:
         scn, bs, bd = burst_cell_scn(L0, m)
         run_cell(cid, {"phase": 2, "setting": s, "mult": m, "L0": L0, "cold": cold, "rep": r,
-                       "burst_start": bs, "burst_s": bd}, scn, s, r, warm_rps=min(25, L0))
+                       "burst_start": bs, "burst_s": bd}, scn, s, r, warm_rps=warm_rate(L0))
     write_summary()
 
 
@@ -484,7 +509,7 @@ def phase3():
         kw = strategies[n]
         run_cell(f"p3-{n}-r{r}", {"phase": 3, "strategy": n, "setting": "S1", "target": T, "mult": 4, "L0": L0,
                                   "rep": r, "burst_start": bs, "burst_s": bd},
-                 scn, "S1", r, warm_rps=min(25, L0), setup=kw.get("setup"), on_start=kw.get("on_start"),
+                 scn, "S1", r, warm_rps=warm_rate(L0), setup=kw.get("setup"), on_start=kw.get("on_start"),
                  cleanup=lambda: (clear_autoscalers(), scale("S1", wait=False)))
     write_summary()
 
@@ -566,15 +591,89 @@ def phase4():
     write_summary()
 
 
+def phase_f0():
+    """Full workload only: a smoke run at 1 session/s, then a quick step probe that sets the step-load levels."""
+    smoke = write_scn("full-smoke", ["PROFILE=constant", "DURATION=120", "RPS=1"])
+    run_cell("f0-smoke-r1", {"phase": "f0", "setting": "S1", "rep": 1}, smoke, "S1", 1, warm_rps=1)
+    tier = 30
+    steps = ",".join(f"{r}:{tier}" for r in F0_LEVELS)
+    probe = write_scn("full-probe", ["PROFILE=step", f"DURATION={tier * len(F0_LEVELS)}", f'STEPS="{steps}"', "WORKERS=2000"])
+    eid = run_cell("f0-probe-r1", {"phase": "f0", "setting": "S1", "rep": 1, "tier_s": tier, "levels": F0_LEVELS},
+                   probe, "S1", 1, warm_rps=1)
+    if eid:
+        c = max(1, step_capacity(eid, tier, F0_LEVELS)["capacity_up"])
+        up = sorted({min(60, max(1, round(c * f))) for f in (0.25, 0.5, 1, 2, 3, 4)})
+        STATE["probe_capacity"] = c
+        STATE["full_levels"] = up + up[-2::-1]
+        save_state()
+        log(f"PHASE F0 done. probe capacity S1 = {c} sessions/s -> step levels {STATE['full_levels']}")
+    write_summary()
+
+
+def cell_brief(cell_id, exp_id):
+    try:
+        meta = json.loads((RES / exp_id / "cell.json").read_text())
+        if meta.get("phase") == 1:
+            c = step_capacity(exp_id, meta["tier_s"], meta.get("levels"))
+            return f"lolos SLO sampai {c['capacity_up']} {UNIT}"
+        if meta.get("phase") in (0, "f0"):
+            rows = load_rows(exp_id)
+            if meta.get("levels"):
+                c = step_capacity(exp_id, meta["tier_s"], meta["levels"])
+                return f"kapasitas probe {c['capacity_up']} {UNIT}"
+            return f"gagal {100 * fail_frac(rows):.1f}%, p95 median {statistics.median(r['p95'] for r in rows):.0f} ms"
+        b = burst_metrics(exp_id, meta["burst_start"], meta["burst_s"])
+        return f"gagal saat burst {b['fail_burst_pct']:.1f}%, p95 median burst {b['p95_median_burst']:.0f} ms"
+    except Exception as e:
+        return f"(ringkasan gagal: {e})"
+
+
+def write_progress():
+    done, failed, times = STATE["done"], STATE.get("failed", {}), STATE.get("times", {})
+    planned = sum(PLANNED_FULL.values()) if FULL else max(len(done), 1)
+    durs = [b - a for a, b in times.values()]
+    avg = statistics.mean(durs) if durs else 15 * 60
+    remaining = max(0, planned - len(done))
+    eta = datetime.fromtimestamp(time.time() + remaining * avg).strftime("%Y-%m-%d %H:%M")
+    lines = [f"# Progres run ({A.workload})", "",
+             f"Diperbarui: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}", "",
+             f"- Selesai: **{len(done)}/{planned}** ({100 * len(done) / planned:.0f}%)",
+             f"- Gagal (akan diulang): {len(failed)}",
+             f"- Rata-rata durasi per run: {avg / 60:.1f} menit",
+             f"- Perkiraan selesai: {eta}" if remaining else "- Semua run selesai",
+             ""]
+    if "probe_capacity" in STATE:
+        lines += [f"- Kapasitas probe S1 (F0): {STATE['probe_capacity']} {UNIT}, tingkat step load: {STATE['full_levels']}"]
+    if "L0" in STATE:
+        lines += [f"- L0 (kapasitas S1 dari step load): {STATE['L0']} {UNIT}, burst 4× = {4 * STATE['L0']} {UNIT}"]
+    lines += ["", "| # | Sel | Experiment ID | Durasi | Hasil singkat |", "|---|---|---|---|---|"]
+    order = sorted(done, key=lambda c: times.get(c, [0, 0])[1])
+    for i, c in enumerate(order, 1):
+        d = times.get(c)
+        lines.append(f"| {i} | `{c}` | `{done[c]}` | {(d[1] - d[0]) / 60:.1f} m | {cell_brief(c, done[c])} |" if d else
+                     f"| {i} | `{c}` | `{done[c]}` | – | {cell_brief(c, done[c])} |")
+    for c, err in failed.items():
+        lines.append(f"| ✗ | `{c}` | – | – | GAGAL: {err.splitlines()[0][:120]} |")
+    (PLAN / "PROGRESS.md").write_text("\n".join(lines) + "\n")
+
+
 def main():
     global A, PLAN, STATE
     ap = argparse.ArgumentParser()
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--phases", default="0,1,2,3")
+    ap.add_argument("--workload", choices=["homepage", "full"], default="homepage")
     ap.add_argument("--allow-install", action="store_true",
                     help="allow installing metrics-server and KEDA from the internet (needed for hpa-cpu and keda-rps)")
     A = ap.parse_args()
-    PLAN = RES / ("_plan_smoke" if A.smoke else "_plan")
+    global FULL, UNIT
+    FULL = A.workload == "full"
+    UNIT = "sesi/s" if FULL else "RPS"
+    if FULL:
+        # redis-cart is a single Redis without replication: two pods give each cartservice pod its own carts,
+        # so items added on one pod are missing at checkout. The full workload keeps one redis-cart pod.
+        SETTINGS["S3"]["redis-cart"] = 1
+    PLAN = RES / ("_plan_smoke" if A.smoke else "_plan_full" if FULL else "_plan")
     PLAN.mkdir(parents=True, exist_ok=True)
     sf = PLAN / ("state-smoke.json" if A.smoke else "state.json")
     STATE = json.loads(sf.read_text()) if sf.exists() else {"done": {}}
@@ -582,6 +681,8 @@ def main():
     sysctl_fix()
     ensure_healthy()
     phases = A.phases.split(",")
+    if "f0" in phases:
+        phase_f0()
     if "0" in phases:
         phase0()
     if "1" in phases:
