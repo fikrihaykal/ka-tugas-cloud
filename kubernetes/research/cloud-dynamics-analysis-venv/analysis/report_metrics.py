@@ -29,9 +29,11 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 SERVICES = ["currencyservice", "frontend", "cartservice", "productcatalogservice", "adservice", "redis-cart",
             "recommendationservice", "checkoutservice", "paymentservice", "shippingservice", "emailservice"]
-GROUPS = [("S1", "S1 statis"), ("S2", "S2 statis"), ("S2c", "S2 baru di-scale"), ("S3", "S3 statis"),
+# Nama konfigurasi dipakai sama di teks, tabel dan gambar laporan.
+GROUPS = [("S1", "Static S1"), ("S2", "Static S2"), ("S2c", "Static S2 cold"), ("S3", "Static S3"),
           ("HPA", "HPA CPU"), ("PS60", "Pre-scale 60 s"), ("PS180", "Pre-scale 180 s"),
-          ("S1k", "S1 kontrol (fase 4)"), ("S1L", "S1 + currency 1000m"), ("S3c", "S3 + koneksi (fase 4)")]
+          ("S1k", "Control S1"), ("S1L", "Intervention currency 1000m"), ("S3c", "Static S3 + conntrack")]
+SLA_MS = {"homepage": 300, "full": 1000}   # p95: satu halaman ringan vs sesi transaksi beberapa langkah
 SAT, SAT_SECONDS, BUSY = 0.85, 3, 0.10
 SCALARS = ("ready_pods", "desired_replicas", "ingress_cpu", "ingress_p95_ms", "ingress_5xx_rate",
            "ingress_4xx_rate", "ingress_request_rate")
@@ -98,7 +100,7 @@ def burst(m):
     b = wl.loc[bs: bs + bl - 1]
     n = b["success"].sum() + b["failed"].sum()
     fails = wl.index[(wl["failed"] > 0) & (wl.index >= bs)]
-    ok_sec = ((b["p95_latency_ms"] < 300) & (b["failed"] < 0.01 * (b["success"] + b["failed"]).clip(lower=1))).sum()
+    ok_sec = ((b["p95_latency_ms"] < SLA_MS[WORKLOAD]) & (b["failed"] < 0.01 * (b["success"] + b["failed"]).clip(lower=1))).sum()
     user = {"cell": m["cell"], "group": m["group"], "fail_pct": 100 * b["failed"].sum() / n,
             "p95_med": b["p95_latency_ms"].median(), "p95_max": wl["p95_latency_ms"].max(),
             "ok_rps_med": b["success"].median(), "failed_total": int(wl["failed"].sum()),

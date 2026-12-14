@@ -83,10 +83,10 @@ def fig_platform():
             ax.bar(x + off, med, width=0.36, color=c, label=name)
             ax.errorbar(x + off, med, yerr=[med - lo, hi - med], fmt="none", ecolor=INK2, elinewidth=0.8, capsize=2)
         ref_line(ax, 12, "kapasitas host 12 core", va="top")
-        ax.set_xticks(x, [SHORT[g] for g in order], fontsize=6.8)
+        F.group_ticks(ax, order, fontsize=6.8)
         ax.set_ylim(0, 13)
         title(ax, lab)
-    axes[0].set_ylabel("Core, puncak selama window burst")
+    axes[0].set_ylabel("Core, peak selama window burst")
     axes[0].legend(loc="upper left", bbox_to_anchor=(0, 0.9))
     fig.tight_layout()
     save(fig, "07-platform.png")
@@ -106,7 +106,7 @@ def fig_cpu_core():
             ax.bar(x + off, med, width=wdt * 0.92, color=SVC_COL[s], label=s.replace("service", ""))
             ax.errorbar(x + off, med, yerr=[med - lo, hi - med], fmt="none", ecolor=INK2, elinewidth=0.7, capsize=1.5)
         ref_line(ax, 0.2, "limit 1 pod (200m)", va="bottom")
-        ax.set_xticks(x, [SHORT[g] for g in order], fontsize=6.8)
+        F.group_ticks(ax, order, fontsize=6.8)
         title(ax, lab)
         ax.legend(loc="upper left", ncol=2, fontsize=6.8)
     axes[0].set_ylabel("CPU total service (core)")
@@ -120,11 +120,11 @@ def fig_pod_bekerja():
         S, order = load(rep, "burst_service.csv")
         d = S[S.service == "currencyservice"].groupby("group")[["pods_busy", "pods_seen"]].median().reindex(order)
         x = np.arange(len(order))
-        ax.bar(x, d.pods_seen, color="#dfe3ea", width=0.62, label="pod terlihat")
-        ax.bar(x, d.pods_busy, color=C[0], width=0.62, label="pod bekerja")
+        ax.bar(x, d.pods_seen, color="#dfe3ea", width=0.62, label="observed pod")
+        ax.bar(x, d.pods_busy, color=C[0], width=0.62, label="busy pod")
         for i, (b, s) in enumerate(zip(d.pods_busy, d.pods_seen)):
             ax.text(i, s + 0.4, f"{b:.0f}/{s:.0f}", ha="center", va="bottom", fontsize=6.6, color=INK2)
-        ax.set_xticks(x, [SHORT[g] for g in order], fontsize=6.8)
+        F.group_ticks(ax, order, fontsize=6.8)
         ax.set_ylim(0, 25)
         title(ax, lab)
     axes[0].set_ylabel("Pod currencyservice")
@@ -141,7 +141,7 @@ def main():
              BLUE, 1.0, lambda v: f"{v:.2f}".replace(".", ","), lambda v: v >= 0.8)
     svc_heat("restarts", "07-restart.png", "Restart container per service selama run (median antar run)",
              RED, 6, lambda v: f"{v:.0f}", lambda v: v > 0)
-    svc_heat("tx_peak_kbs", "07-jaringan.png", "Lalu lintas keluar semua pod per service, puncak (KB/detik, median antar run)",
+    svc_heat("tx_peak_kbs", "07-jaringan.png", "Traffic keluar semua pod per service, peak (KB/detik, median antar run)",
              BLUE, 3000, lambda v: f"{v:.0f}", lambda v: False)
 
 

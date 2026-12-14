@@ -47,11 +47,22 @@ STEP_TICKS = [5, 10, 20, 40, 60] if FULL else [10, 25, 50, 100, 150, 200]
 ENDPOINTS = {"home": ("home", C[0]), "set_currency": ("set currency", C[3]), "product": ("product", C[1]),
              "add_to_cart": ("add to cart", C[2]), "checkout": ("checkout", C[6])}
 SETTING = {"S1": C[0], "S2": C[1], "S3": C[2]}
-FAMILY = {"Statis": C[0], "Autoscale": C[1], "Fase 4": C[2]}
-FAM_OF = {"S1": "Statis", "S2": "Statis", "S2c": "Statis", "S3": "Statis", "HPA": "Autoscale", "PS60": "Autoscale",
-          "PS180": "Autoscale", "S1k": "Fase 4", "S1L": "Fase 4", "S3c": "Fase 4"}
-SHORT = {"S1": "S1", "S2": "S2", "S2c": "S2b", "S3": "S3", "HPA": "HPA", "PS60": "PS60", "PS180": "PS180",
-         "S1k": "S1k", "S1L": "S1+L", "S3c": "S3k"}
+FAMILY = {"Baseline (static)": C[0], "Baseline (autoscaler)": C[1], "Diagnosis": C[2]}
+FAM_OF = {"S1": "Baseline (static)", "S2": "Baseline (static)", "S2c": "Baseline (static)", "S3": "Baseline (static)",
+          "HPA": "Baseline (autoscaler)", "PS60": "Baseline (autoscaler)", "PS180": "Baseline (autoscaler)",
+          "S1k": "Diagnosis", "S1L": "Diagnosis", "S3c": "Diagnosis"}
+# label sumbu = nama konfigurasi di laporan (report_metrics.GROUPS), dipecah per baris supaya muat
+SHORT = {"S1": "Static\nS1", "S2": "Static\nS2", "S2c": "Static\nS2 cold", "S3": "Static\nS3", "HPA": "HPA\nCPU",
+         "PS60": "Pre-scale\n60 s", "PS180": "Pre-scale\n180 s", "S1k": "Control\nS1", "S1L": "Intervention\ncurrency\n1000m",
+         "S3c": "Static S3\n+ conntrack"}
+NAME = dict(GROUPS)
+SLA = 1000 if FULL else 300   # p95 SLA per skenario
+
+
+def group_ticks(ax, groups, fontsize=7):
+    """Nama konfigurasi lengkap di sumbu x, dimiringkan supaya tidak bertumpuk."""
+    ax.set_xticks(range(len(groups)), [NAME.get(g, g) for g in groups], fontsize=fontsize, rotation=35, ha="right",
+                  rotation_mode="anchor")
 RUN_STYLE = ["-", "--", ":"]
 FAIL = C[7]
 ORDER = [g for g, _ in GROUPS]
@@ -104,15 +115,15 @@ def fig_strategi():
     U = pd.read_csv(REP / "burst_user.csv")
     fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.1))
     rng = np.random.default_rng(1)
-    for ax, col, lab, slo, log in ((axes[0], "fail_pct", "Request gagal saat burst (%)", (1, "SLO 1%", 0.99), False),
-                                   (axes[1], "p95_med", "p95 median saat burst (ms)", (300, "SLO 300 ms", 0.2), True)):
+    for ax, col, lab, slo, log in ((axes[0], "fail_pct", "Request gagal saat burst (%)", (1, "SLA 1%", 0.99), False),
+                                   (axes[1], "p95_med", "p95 saat burst, median per detik (ms)", (SLA, f"SLA {SLA} ms", 0.2), True)):
         for i, g in enumerate(ORDER):
             v = U[U.group == g][col]
             col_ = FAMILY[FAM_OF[g]]
             ax.scatter(i + rng.uniform(-0.12, 0.12, len(v)), v, s=26, color=col_, edgecolor="white", lw=1, zorder=3)
             ax.hlines(v.median(), i - 0.3, i + 0.3, color=INK, lw=1.6, zorder=4)
         ref_line(ax, *slo)
-        ax.set_xticks(range(len(ORDER)), [SHORT[g] for g in ORDER], fontsize=7)
+        group_ticks(ax, ORDER)
         ax.set_ylabel(lab)
         ax.grid(axis="x", visible=False)
         if log:
@@ -124,7 +135,7 @@ def fig_strategi():
     title(axes[1], "Latency")
     handles = [plt.Line2D([], [], marker="o", ls="", color=c, markeredgecolor="white", markersize=6, label=k)
                for k, c in FAMILY.items() if k in {FAM_OF[g] for g in ORDER}]
-    handles.append(plt.Line2D([], [], color=INK, lw=1.6, label="median"))
+    handles.append(plt.Line2D([], [], color=INK, lw=1.6, label="median antar run"))
     fig.legend(handles=handles, loc="upper center", ncol=4, bbox_to_anchor=(0.5, 1.06))
     fig.tight_layout()
     save(fig, "03-strategi-burst.png")
@@ -209,8 +220,8 @@ def fig_timeline_s1():
         burst_span(ax, label=ax is a)
         ax.set_xlim(-60, 200)
     b.set_xlabel("Detik relatif terhadap burst mulai")
-    title(a, "S1 statis, run 1: CPU pod tersibuk per service (skenario full)" if FULL else
-          "S1 statis, run 1: currency di limit sebelum burst, frontend tetap rendah")
+    title(a, "Static S1, run 1: CPU pod tersibuk per service (skenario full)" if FULL else
+          "Static S1, run 1: currency di limit sebelum burst, frontend tetap rendah")
     fig.tight_layout()
     save(fig, "04-timeline-s1-statis.png")
 
@@ -229,13 +240,13 @@ def fig_step_p95():
         a.plot(d.rps, d.p95_med, color=color, marker="o", ms=5, mec="white", mew=1, label=s)
         b.plot(d.rps, d[f"util_{FOCUS}"], color=color, marker="o", ms=5, mec="white", mew=1, label=s)
     a.set_yscale("log")
-    ref_line(a, 300, "SLO 300 ms", x=0.3)
+    ref_line(a, SLA, f"SLA {SLA} ms", x=0.3)
     ref_line(b, 1.0, "limit", x=0.99, va="top")
     a.set_ylabel("p95 (ms, log)")
     b.set_ylabel(f"CPU pod {FOCUS.replace('service', '')} tersibuk / limit")
     b.set_ylim(0, 1.15)
     for ax in (a, b):
-        ax.set_xlabel(f"Beban tahap naik ({UNIT})")
+        ax.set_xlabel(f"Load tahap naik ({UNIT})")
         ax.set_xticks(STEP_TICKS)
     a.legend(loc="upper left")
     b.legend(loc="lower right")
@@ -271,14 +282,14 @@ def fig_koneksi():
     rng = np.random.default_rng(0)
     for k, (cell, d) in enumerate(sorted(V.groupby("cell"))):
         ax.scatter(d.frontends + rng.uniform(-0.12, 0.12, len(d)), d.cpu_util_mean, s=34, marker="os"[k], color=C[k],
-                   edgecolor="white", lw=1, zorder=3, label=cell.replace("p4-S3-conn-", "S3 fase 4, run "))
+                   edgecolor="white", lw=1, zorder=3, label=cell.replace("p4-S3-conn-r", "Static S3 + conntrack, run "))
     ref_line(ax, 1.0, "limit")
     ax.set_ylim(-0.03, 1.1)
     ax.set_xlabel("Jumlah pod frontend yang terhubung ke pod currency")
     ax.set_ylabel("CPU rata-rata saat burst / limit")
     ax.text(0.25, 0.04, "← 20 pod tanpa koneksi, CPU ≈ 0", fontsize=7, color=INK2)
     ax.legend(loc="upper left", bbox_to_anchor=(0, 0.93))
-    title(ax, "Beban pod currency mengikuti koneksi (S3, 20 pod)")
+    title(ax, "Load pod currency mengikuti koneksi (Static S3, 20 pod currency)")
     fig.tight_layout()
     save(fig, "05-koneksi-cpu.png")
 
@@ -287,7 +298,7 @@ def fig_koneksi():
 def fig_limit():
     R = pd.read_csv(REP / "runs.csv")
     fig, (a, b) = plt.subplots(2, 1, figsize=(7.4, 3.7), sharex=True, gridspec_kw={"height_ratios": [3, 1.6]})
-    for cell, color, name in (("p2-S1-4x-r3", C[0], "S1 baseline, limit 200m"), ("p4-S1-cur1000m-r1", C[1], "S1, limit currency 1000m")):
+    for cell, color, name in (("p2-S1-4x-r3", C[0], "Static S1 (limit currency 200m)"), ("p4-S1-cur1000m-r1", C[1], "Intervention currency 1000m")):
         r = R[R.cell == cell].iloc[0]
         wl, pods, _ = load_run(r.experiment_id)
         bs = int(r.burst_start)
@@ -316,15 +327,15 @@ def fig_endpoint():
     med = E.groupby(["group", "endpoint"])[["fail_pct", "p95_med"]].median().reset_index()
     fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.0))
     w = 0.8 / len(ENDPOINTS)
-    for ax, col, lab in ((axes[0], "fail_pct", "Request gagal saat burst (%)"), (axes[1], "p95_med", "p95 median saat burst (ms, log)")):
+    for ax, col, lab in ((axes[0], "fail_pct", "Request gagal saat burst (%)"), (axes[1], "p95_med", "p95 saat burst, median per detik (ms, log)")):
         for k, (ep, (name, color)) in enumerate(ENDPOINTS.items()):
             vals = [med[(med.group == g) & (med.endpoint == ep)][col].median() for g in ORDER]
             ax.bar(np.arange(len(ORDER)) - 0.4 + w * (k + 0.5), vals, width=w * 0.9, color=color, label=name, zorder=3)
-        ax.set_xticks(range(len(ORDER)), [SHORT[g] for g in ORDER], fontsize=7)
+        group_ticks(ax, ORDER)
         ax.set_ylabel(lab)
         ax.grid(axis="x", visible=False)
     axes[1].set_yscale("log")
-    ref_line(axes[1], 300, "SLO 300 ms", x=0.99)
+    ref_line(axes[1], SLA, f"SLA {SLA} ms", x=0.99)
     title(axes[0], "Kegagalan per langkah sesi")
     title(axes[1], "Latency per langkah sesi")
     h, l = axes[0].get_legend_handles_labels()
@@ -365,7 +376,7 @@ def fig_rec_timeline():
         burst_span(ax, label=ax is a)
         ax.set_xlim(-60, 200)
     b.set_xlabel("Detik relatif terhadap burst mulai")
-    title(a, "S3 statis, run 1: kegagalan datang bersama recommendation yang jenuh dan restart")
+    title(a, "Static S3, run 1: kegagalan datang bersama recommendation yang saturated dan restart")
     fig.tight_layout()
     save(fig, "06-recommendation-timeline.png")
 
@@ -403,7 +414,7 @@ def fig_resource_timeline():
     m.set_ylim(0, 1.1)
     a.set_ylabel("CPU / limit")
     m.set_ylabel("Memory / limit")
-    n.set_ylabel("Jaringan rx+tx\n(KB/detik)")
+    n.set_ylabel("Network rx+tx\n(KB/detik)")
     f.plot(wl.index - bs, wl["failed"], color=FAIL, lw=1.4)
     f.set_ylabel("Gagal / detik")
     for ax in axes:
@@ -414,7 +425,7 @@ def fig_resource_timeline():
     h.append(plt.Line2D([], [], color=MUTED, ls=(0, (2, 2)), lw=1.1))
     l.append("restart (warna service)")
     fig.legend(h, l, loc="upper center", ncol=6, bbox_to_anchor=(0.5, 1.03), fontsize=7)
-    title(a, "S1 statis, run 1: CPU, memory, jaringan dan restart per service" + (" (skenario full)" if FULL else ""))
+    title(a, "Static S1, run 1: CPU, memory, network dan restart per service" + (" (skenario full)" if FULL else ""))
     fig.tight_layout()
     save(fig, "04-resource-timeline.png")
 

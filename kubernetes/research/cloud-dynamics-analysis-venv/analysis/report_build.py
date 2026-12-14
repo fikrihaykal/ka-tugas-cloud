@@ -25,8 +25,7 @@ from report_metrics import GROUPS, SERVICES  # noqa: E402
 from report_paths import DOC  # noqa: E402
 
 GL = dict(GROUPS)
-SHORT = {"S1": "S1", "S2": "S2", "S2c": "S2b", "S3": "S3", "HPA": "HPA", "PS60": "PS60", "PS180": "PS180",
-         "S1k": "S1k", "S1L": "S1+L", "S3c": "S3k"}
+SHORT = GL   # nama konfigurasi sama di teks, tabel dan gambar
 SVC_SHORT = {"currencyservice": "currency", "frontend": "frontend", "cartservice": "cart",
              "productcatalogservice": "productcatalog", "adservice": "ad", "redis-cart": "redis-cart",
              "recommendationservice": "recommendation", "checkoutservice": "checkout", "paymentservice": "payment",
@@ -98,7 +97,7 @@ def env_tables():
         ["Monitoring", "kube-prometheus-stack (Prometheus, Grafana, kube-state-metrics, cAdvisor), interval scrape 30 s"],
         ["Metrics collection", "<code>cloud-dynamics-metrics/scripts/collect-experiment.sh</code>: query range step 1 s untuk window run"],
         ["Penyimpanan hasil", "<code>cloud-dynamics-experiments/results/&lt;experiment-id&gt;/</code>, satu folder per run"],
-        ["Orkestrasi run", "<code>plan/run_plan.py</code>: reset, pemanasan, run, collect, ringkasan, dapat dilanjutkan bila terhenti"],
+        ["Orkestrasi run", "<code>plan/run_plan.py</code>: reset, warm-up, run, collect, ringkasan, dapat dilanjutkan bila terhenti"],
     ]
     t1 = table(["Komponen", "Yang dijalankan"], comp, widths=["24%", None])
     nodes = [[n, "12", "27,4 GiB", "v1.28.13"] for n in ("mylab99-control-plane", "mylab99-worker", "mylab99-worker2", "mylab99-worker3")]
@@ -116,7 +115,7 @@ def env_tables():
         ["shippingservice", "Go", "gRPC", "100m / 200m", "64 / 128 Mi", "gRPC, 10 s, timeout 1 s", "Tidak"],
         ["emailservice", "Python", "gRPC", "100m / 200m", "64 / 128 Mi", "gRPC, 5 s, timeout 1 s", "Tidak"],
     ]
-    t3 = table(["Service", "Bahasa", "Protokol", "CPU request / limit", "Memory request / limit", "Liveness probe", "Dipanggil beban"],
+    t3 = table(["Service", "Bahasa", "Protokol", "CPU request / limit", "Memory request / limit", "Liveness probe", "Dipanggil homepage"],
                [[f"<code>{r[0]}</code>"] + r[1:] for r in svc], cls="dense")
     rep = {"S1": {"frontend": 5}, "S2": {"frontend": 8, "currencyservice": 10, "productcatalogservice": 5, "cartservice": 4, "adservice": 3},
            "S3": {"frontend": 16, "currencyservice": 20, "productcatalogservice": 10, "cartservice": 8, "adservice": 6, "redis-cart": 2}}
@@ -129,22 +128,22 @@ def env_tables():
 def metric_catalog():
     st = RESULTS / VR.iloc[0]["experiment_id"] / "metrics" / "collection-status.csv"
     desc = {
-        "CPU_USAGE": ("Per pod", "core", "Kejenuhan CPU per service, pod tersibuk, pod yang bekerja"),
+        "CPU_USAGE": ("Per pod", "core", "CPU saturation per service, pod tersibuk, busy pod"),
         "CPU_THROTTLED": ("Per pod", "detik/detik", "Throttling CPU (data kosong)"),
-        "MEMORY_WORKING_SET": ("Per pod", "byte", "Kejenuhan memory"),
-        "NETWORK_RX": ("Per pod", "byte/detik", "Lalu lintas masuk per service"),
-        "NETWORK_TX": ("Per pod", "byte/detik", "Lalu lintas keluar per service"),
+        "MEMORY_WORKING_SET": ("Per pod", "byte", "Memory saturation"),
+        "NETWORK_RX": ("Per pod", "byte/detik", "Network receive per service"),
+        "NETWORK_TX": ("Per pod", "byte/detik", "Network transmit per service"),
         "RESTARTS": ("Per pod", "jumlah", "Restart container"),
         "READY_PODS": ("Cluster", "pod", "Kapasitas yang siap melayani"),
         "LINKERD_REQUEST_RATE": ("Per service", "req/detik", "Tidak dipakai (Linkerd tidak terpasang)"),
         "LINKERD_SUCCESS_RATE": ("Per service", "rasio", "Tidak dipakai (Linkerd tidak terpasang)"),
         "LINKERD_LATENCY_P95": ("Per service", "ms", "Tidak dipakai (Linkerd tidak terpasang)"),
         "DESIRED_REPLICAS": ("Cluster", "pod", "Keputusan autoscaler"),
-        "INGRESS_REQUEST_RATE": ("Ingress", "req/detik", "Beban yang sampai ke cluster"),
+        "INGRESS_REQUEST_RATE": ("Ingress", "req/detik", "Load yang sampai ke cluster"),
         "INGRESS_5XX_RATE": ("Ingress", "req/detik", "Error sisi server"),
         "INGRESS_4XX_RATE": ("Ingress", "req/detik", "Error sisi klien"),
         "INGRESS_P95_MS": ("Ingress", "ms", "Latency di ingress"),
-        "INGRESS_CPU": ("Ingress", "core", "Kejenuhan ingress controller"),
+        "INGRESS_CPU": ("Ingress", "core", "Ingress controller saturation"),
     }
     rows = []
     with open(st) as f:
@@ -158,7 +157,7 @@ def metric_catalog():
             rows.append([f"<code>{r['metric'].lower()}</code>", lvl, unit, f'<span class="q">{html.escape(q)}</span>',
                          '<span class="chip yes">Ada</span>' if ok else '<span class="chip no">Kosong</span>', use])
     wl = [["<code>workload</code>", "Generator", "per detik", '<span class="q">target_rps, sent, success, failed, achieved_rps, mean_latency_ms, p95_latency_ms</span>',
-           '<span class="chip yes">Ada</span>', "Gejala sisi pengguna: gagal, latency, throughput"]]
+           '<span class="chip yes">Ada</span>', "Gejala sisi user: gagal, latency, throughput"]]
     return table(["Metrik", "Tingkat", "Satuan", "Sumber (PromQL atau kolom)", "Data", "Dipakai untuk"], wl + rows, cls="dense q-table",
                  widths=["15%", "8%", "8%", "37%", "7%", "25%"])
 
@@ -170,8 +169,8 @@ def user_table():
         d = U[U.group == g]
         rows.append([GL[g], str(len(d)), rng(d.fail_pct, 1, "%"), rng(d.p95_med, 0), rng(d.p95_max, 0), rng(d.ok_rps_med, 0),
                      rng(d.failed_total, 0), rng(d.fail_onset, 0), rng(d.slo_seconds, 0)])
-    return table(["Kelompok", "Run", "Gagal saat burst", "p95 median burst (ms)", "p95 maks (ms)", "Sukses/detik (median)",
-                  "Total gagal / run", "Gagal mulai (s)", "Detik lolos SLO (dari 60)"], rows, cls="dense",
+    return table(["Konfigurasi", "Run", "Gagal saat burst", "p95 burst, median per detik (ms)", "p95 maks per detik (ms)", "Sukses/detik, median per detik",
+                  "Total gagal / run", "Fail onset (s)", "Detik lolos SLA (dari 60)"], rows, cls="dense",
                  num_cols=range(1, 9), widths=["17%"] + [None] * 8)
 
 
@@ -181,7 +180,7 @@ def platform_table():
         d = P[P.group == g]
         rows.append([GL[g], rng(d.ingress_rps_peak, 0), rng(d.ingress_cpu_peak, 2), rng(d.ingress_p95_peak, 0), rng(d.ingress_5xx_peak, 1),
                      rng(d.pods_cpu_total_peak, 2), f"{rng(d.ready_start, 0)} → {rng(d.ready_max, 0)}"])
-    return table(["Kelompok", "RPS ingress puncak", "CPU ingress (core)", "p95 ingress (ms)", "5xx/detik puncak",
+    return table(["Konfigurasi", "RPS ingress peak", "CPU ingress (core)", "p95 ingress (ms)", "5xx/detik peak",
                   "CPU semua pod (core)", "Pod Ready awal → maks"], rows, cls="dense", num_cols=range(1, 7), widths=["19%"] + [None] * 6)
 
 
@@ -194,7 +193,7 @@ def step_table():
                 [heat(r[f"util_{s}"]) for s in ("currencyservice", "frontend", "cartservice", "productcatalogservice", "adservice", "redis-cart")] + \
                 ['<span class="chip yes">Lolos</span>' if ok else '<span class="chip no">Gagal</span>']
         rows.append(cells)
-    return table(["Setting", "RPS", "p95 (ms)", "Gagal (%)", "Sukses/s", "currency", "frontend", "cart", "catalog", "ad", "redis", "SLO"],
+    return table(["Setting", "RPS", "p95 (ms)", "Gagal (%)", "Sukses/s", "currency", "frontend", "cart", "catalog", "ad", "redis", "SLA"],
                  rows, cls="dense", num_cols=range(1, 11))
 
 
@@ -206,8 +205,8 @@ def onset_table():
         u = U[U.group == g]
         rows.append([GL[g], rng(d.cpu_peak_pod_util, 2), rng(d.sat_onset, 0), rng(d.sat_seconds, 0), rng(u.fail_onset, 0),
                      rng(f.cpu_peak_pod_util, 2), rng(f.sat_onset, 0)])
-    return table(["Kelompok", "currency puncak / limit", "currency jenuh mulai (s)", "currency detik jenuh", "Gagal mulai (s)",
-                  "frontend puncak / limit", "frontend jenuh mulai (s)"], rows, cls="dense", num_cols=range(1, 7), widths=["19%"] + [None] * 6)
+    return table(["Konfigurasi", "currency peak / limit", "currency saturation onset (s)", "currency detik saturated", "Fail onset (s)",
+                  "frontend peak / limit", "frontend saturation onset (s)"], rows, cls="dense", num_cols=range(1, 7), widths=["19%"] + [None] * 6)
 
 
 def busy_table():
@@ -219,13 +218,17 @@ def busy_table():
     return table(["Service"] + [SHORT[g] for g in ORDER], rows, cls="dense", num_cols=range(1, 11))
 
 
+VERIF_LABEL = {"S1 baseline": GL["S1"], "S1 kontrol": GL["S1k"], "S1 + limit 1000m": GL["S1L"], "S3 baseline": GL["S3"],
+               "S3 (fase 4)": GL["S3c"]}
+
+
 def verif_table():
     rows = []
     for g in ("S1 baseline", "S1 kontrol", "S1 + limit 1000m", "S3 baseline", "S3 (fase 4)"):
         d = VR[VR.group == g]
-        rows.append([g, str(len(d)), d.currency_cpu_limit.iloc[0], rng(d.fail_burst_pct, 1, "%"), rng(d.p95_median_burst, 0),
+        rows.append([VERIF_LABEL[g], str(len(d)), d.currency_cpu_limit.iloc[0], rng(d.fail_burst_pct, 1, "%"), rng(d.p95_median_burst, 0),
                      rng(d.currency_core_peak, 2), f"{rng(d.currency_pods_busy, 0)} dari {rng(d.currency_pods_seen, 0)}", rng(d.currency_restarts, 0)])
-    return table(["Kelompok", "Run", "Limit currency", "Gagal saat burst", "p95 median (ms)", "CPU currency puncak (core)",
+    return table(["Konfigurasi", "Run", "Limit currency", "Gagal saat burst", "p95 burst, median per detik (ms)", "CPU currency peak (core)",
                   "Pod currency bekerja", "Restart currency"], rows, cls="dense", num_cols=(1, 3, 4, 5, 7))
 
 
@@ -238,7 +241,7 @@ def conn_table():
 def events_table():
     d = VE[VE.reason.isin(["Unhealthy", "Killing"])].drop_duplicates("message")
     rows = [[r.reason, html.escape(r.message), f"+{int(r.t_rel_burst)}"] for _, r in d.iterrows()]
-    return table(["Reason", "Pesan event (S1 kontrol)", "Terakhir (s setelah burst)"], rows, num_cols=(2,), widths=["14%", None, "18%"])
+    return table(["Reason", "Pesan event (Control S1)", "Terakhir (s setelah burst)"], rows, num_cols=(2,), widths=["14%", None, "18%"])
 
 
 def conn_svg(cell="p4-S3-conn-r2"):
@@ -295,9 +298,9 @@ def runs_appendix():
     label = {**GL, None: ""}
     rows = []
     for _, r in R.sort_values(["phase", "cell"]).iterrows():
-        what = label.get(r.group) if isinstance(r.group, str) else ("Step load " + str(r.setting) if r.phase == 1 else "Baseline " + str(r.get("profile") or ""))
+        what = label.get(r.group) if isinstance(r.group, str) else ("Step load setting " + str(r.setting) if r.phase == 1 else "Pendahuluan flash sale " + str(r.get("profile") or ""))
         rows.append([str(int(r.phase)), f"<code>{r.cell}</code>", what, f"<code>{r.experiment_id}</code>"])
-    return table(["Fase", "Sel", "Kelompok", "Experiment ID (folder results/)"], rows, cls="dense")
+    return table(["Fase", "Kode run", "Konfigurasi", "Experiment ID (folder results/)"], rows, cls="dense")
 
 
 # ---------------------------------------------------------------- numbers used in prose

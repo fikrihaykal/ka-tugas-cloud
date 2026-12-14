@@ -14,7 +14,7 @@ import pandas as pd  # noqa: E402
 
 import report_build as B  # noqa: E402  (data dan tabel homepage)
 from report_build import GL, HERE, ROOT, SHORT, SVC_SHORT, heat, num, rng, table  # noqa: E402
-from report_metrics import SERVICES  # noqa: E402
+from report_metrics import SERVICES, SLA_MS  # noqa: E402
 from report_paths import DOC  # noqa: E402
 
 RF = ROOT / "cloud-dynamics-analysis-venv" / "outputs" / "report_full"
@@ -38,8 +38,8 @@ def user_table_f():
         d = UF[UF.group == g]
         rows.append([GL[g], str(len(d)), rng(d.fail_pct, 1, "%"), rng(d.p95_med, 0), rng(d.p95_max, 0), rng(d.ok_rps_med, 0),
                      rng(d.failed_total, 0), rng(d.fail_onset, 0), rng(d.slo_seconds, 0)])
-    return table(["Kelompok", "Run", "Gagal saat burst", "p95 median burst (ms)", "p95 maks (ms)", "Request sukses/detik",
-                  "Total gagal / run", "Gagal mulai (s)", "Detik lolos SLO (dari 60)"], rows, cls="dense",
+    return table(["Konfigurasi", "Run", "Gagal saat burst", "p95 burst, median per detik (ms)", "p95 maks per detik (ms)", "Request sukses/detik, median per detik",
+                  "Total gagal / run", "Fail onset (s)", "Detik lolos SLA (dari 60)"], rows, cls="dense",
                  num_cols=range(1, 9), widths=["17%"] + [None] * 8)
 
 
@@ -49,7 +49,7 @@ def platform_table_f():
         d = PF[PF.group == g]
         rows.append([GL[g], rng(d.ingress_rps_peak, 0), rng(d.ingress_cpu_peak, 2), rng(d.ingress_p95_peak, 0),
                      rng(d.ingress_5xx_peak, 1), rng(d.pods_cpu_total_peak, 2), f"{rng(d.ready_start, 0)} → {rng(d.ready_max, 0)}"])
-    return table(["Kelompok", "RPS ingress puncak", "CPU ingress (core)", "p95 ingress (ms)", "5xx/detik puncak",
+    return table(["Konfigurasi", "RPS ingress peak", "CPU ingress (core)", "p95 ingress (ms)", "5xx/detik peak",
                   "CPU semua pod (core)", "Pod Ready awal → maks"], rows, cls="dense", num_cols=range(1, 7), widths=["19%"] + [None] * 6)
 
 
@@ -57,12 +57,12 @@ def step_table_f():
     up = TF[TF.direction == "naik"].groupby(["setting", "rps"]).median(numeric_only=True).reset_index()
     rows = []
     for _, r in up.iterrows():
-        ok = r.p95_med < 300 and r.fail_pct < 1
+        ok = r.p95_med < SLA_MS["full"] and r.fail_pct < 1
         rows.append([r.setting, str(int(r.rps)), num(r.p95_med, 0), num(r.fail_pct, 1), num(r.ok_rps, 0)] +
                     [heat(r[f"util_{s}"]) for s in STEP_SVC] +
                     ['<span class="chip yes">Lolos</span>' if ok else '<span class="chip no">Gagal</span>'])
     return table(["Setting", "Sesi/s", "p95 (ms)", "Gagal (%)", "Req sukses/s", "currency", "frontend", "recomm.", "catalog",
-                  "cart", "checkout", "SLO"], rows, cls="dense", num_cols=range(1, 11))
+                  "cart", "checkout", "SLA"], rows, cls="dense", num_cols=range(1, 11))
 
 
 def step_endpoint_table_f():
@@ -73,7 +73,7 @@ def step_endpoint_table_f():
         for ep, _ in EP:
             x = d[d.endpoint == ep]
             v = x.p95_med.iloc[0] if len(x) else None
-            cells.append(f'<span class="cell {"hot" if v and v >= 1000 else "warn" if v and v >= 300 else ""}">{num(v, 0)}</span>' if v else "–")
+            cells.append(f'<span class="cell {"hot" if v and v >= 2000 else "warn" if v and v >= SLA_MS["full"] else ""}">{num(v, 0)}</span>' if v else "–")
         rows.append(cells)
     return table(["Setting", "Sesi/s"] + [f"p95 {n} (ms)" for _, n in EP], rows, cls="dense", num_cols=range(1, 7))
 
@@ -83,7 +83,7 @@ def endpoint_burst_table_f(col, d=1, unit=""):
     rows = []
     for g in ORDER_F:
         rows.append([GL[g]] + [num(med.get((g, ep)), d) + unit if (g, ep) in med.index else "–" for ep, _ in EP])
-    return table(["Kelompok"] + [n for _, n in EP], rows, cls="dense", num_cols=range(1, 6), widths=["22%"] + [None] * 5)
+    return table(["Konfigurasi"] + [n for _, n in EP], rows, cls="dense", num_cols=range(1, 6), widths=["22%"] + [None] * 5)
 
 
 def svc_pivot_f(col, fmt):
@@ -110,8 +110,8 @@ def onset_table_f(focus):
         rows.append([GL[g], rng(f.cpu_peak_pod_util, 2), rng(f.sat_onset, 0), rng(f.restarts, 0), rng(u.fail_onset, 0),
                      rng(c.cpu_peak_pod_util, 2), rng(c.sat_onset, 0)])
     short = SVC_SHORT[focus]
-    return table(["Kelompok", f"{short} puncak / limit", f"{short} jenuh mulai (s)", f"restart {short}", "Gagal mulai (s)",
-                  "currency puncak / limit", "currency jenuh mulai (s)"], rows, cls="dense", num_cols=range(1, 7),
+    return table(["Konfigurasi", f"{short} peak / limit", f"{short} saturation onset (s)", f"restart {short}", "Fail onset (s)",
+                  "currency peak / limit", "currency saturation onset (s)"], rows, cls="dense", num_cols=range(1, 7),
                  widths=["19%"] + [None] * 6)
 
 
@@ -130,23 +130,41 @@ def compare_table():
         rst = SF[(SF.group == g) & (SF.service == "recommendationservice")].restarts
         rows.append([GL[g], rng(h.fail_pct, 1, "%"), rng(f.fail_pct, 1, "%"), rng(h.p95_med, 0), rng(f.p95_med, 0),
                      f"<code>{SVC_SHORT[sh]}</code> {num(vh, 2)}", f"<code>{SVC_SHORT[sf]}</code> {num(vf, 2)}", rng(rst, 0)])
-    return table(["Kelompok", "Gagal homepage", "Gagal full", "p95 homepage (ms)", "p95 full (ms)",
+    return table(["Konfigurasi", "Gagal homepage", "Gagal full", "p95 homepage (ms)", "p95 full (ms)",
                   "CPU tertinggi, homepage", "CPU tertinggi, full", "Restart recomm., full"], rows, cls="dense",
                  num_cols=[1, 2, 3, 4, 7], widths=["16%"] + [None] * 7)
 
 
+PHASE_NO = {"f0": "0", "f4": "4", "e": "5"}   # fase skenario full memakai nomor yang sama dengan homepage
+F4_LABEL = {"control": GL["S1k"], "rec1000m": "Intervention recommendation 1000m"}
+
+
 def runs_appendix_f():
-    label = {**GL}
     rows = []
-    for _, r in RRF.sort_values(["phase", "cell"], key=lambda s: s.astype(str)).iterrows():
+    d = RRF[RRF.phase.astype(str) != "e"]
+    for _, r in d.sort_values(["phase", "cell"], key=lambda s: s.astype(str).map(lambda x: PHASE_NO.get(x, x))).iterrows():
+        ph = str(r.phase)
         if isinstance(r.group, str):
-            what = label[r.group]
-        elif str(r.phase) == "1":
-            what = f"Step load {r.setting}"
+            what = GL[r.group]
+        elif ph == "1":
+            what = f"Step load setting {r.setting}"
+        elif ph == "f4":
+            what = F4_LABEL[r.variant]
         else:
-            what = "Smoke dan kalibrasi"
-        rows.append([str(r.phase).upper(), f"<code>{r.cell}</code>", what, f"<code>{r.experiment_id}</code>"])
-    return table(["Fase", "Sel", "Kelompok", "Experiment ID (folder results/)"], rows, cls="dense")
+            what = "Pendahuluan smoke dan probe"
+        rows.append([PHASE_NO.get(ph, ph), f"<code>{r.cell}</code>", what, f"<code>{r.experiment_id}</code>"])
+    return table(["Fase", "Kode run", "Konfigurasi", "Experiment ID (folder results/)"], rows, cls="dense")
+
+
+EVAL_LABEL = {"S1 kontrol": GL["S1k"], "ECA": "ECA-Scaler", "ECA horizontal": "ECA without resize",
+              "ECA tanpa verifikasi": "ECA without verification", "HPA semua": "HPA all", "Statis 1000m": "Static 1000m"}
+
+
+def runs_appendix_eval():
+    E = pd.read_csv(ROOT / "cloud-dynamics-analysis-venv" / "outputs" / "eca_eval" / "runs.csv")
+    E = E[E.cell.str.startswith("e-")].sort_values(["workload", "group", "cell"], ascending=[False, True, True])
+    rows = [[r.workload, f"<code>{r.cell}</code>", EVAL_LABEL[r.group], f"<code>{r.experiment_id}</code>"] for _, r in E.iterrows()]
+    return table(["Skenario", "Kode run", "Konfigurasi", "Experiment ID (folder results/)"], rows, cls="dense")
 
 
 def numbers_f(focus):
@@ -178,7 +196,7 @@ def main():
         "TF_RX": svc_pivot_f("rx_peak_kbs", lambda v: num(v, 0)), "TF_TX": svc_pivot_f("tx_peak_kbs", lambda v: num(v, 0)),
         "TF_MEM": svc_pivot_f("mem_peak_util", lambda v: heat(v, 0.8, 0.9)),
         "TF_RST": svc_pivot_f("restarts", lambda v: f'<span class="cell hot">{num(v, 0)}</span>' if v and v > 0 else num(v, 0)),
-        "TF_ONSET": onset_table_f(focus), "T_COMPARE": compare_table(), "TF_RUNS": runs_appendix_f(),
+        "TF_ONSET": onset_table_f(focus), "T_COMPARE": compare_table(), "TF_RUNS": runs_appendix_f(), "TE_RUNS": runs_appendix_eval(),
         **numbers_f(focus),
     })
     full = (HERE / "report_body_v2.html").read_text()
